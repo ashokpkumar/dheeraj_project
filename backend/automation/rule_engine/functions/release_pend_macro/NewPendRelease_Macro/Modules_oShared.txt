@@ -25,33 +25,33 @@ End Function
 
 Public Sub Get_Claim_Details()
     Dim mw As Worksheet, totalDrafts As Integer, chg As Double, proc As String
-    Dim CCN As String, rw As Long, tDraft As Integer
+    Dim CCN As String, rW As Long, tDraft As Integer
     Start_Time = Now()
     If CollectGridPrice = False Then Exit Sub
     Set mw = ThisWorkbook.Worksheets("MAIN")
     If Current_Session Then
         With objSess.Screen
-            For rw = mw.Range(s1cell_start) To mw.Range(s1cell_end)
-                If mw.Rows(rw & ":" & rw).Hidden = True Then GoTo NextRw
-                mw.Range(s1cell_curRow) = rw
-                mw.Range(s1col_statEdit & rw & ":" & s1col_drafts & rw).ClearContents
+            For rW = mw.Range(s1cell_start) To mw.Range(s1cell_end)
+                If mw.Rows(rW & ":" & rW).Hidden = True Then GoTo NextRw
+                mw.Range(s1cell_curRow) = rW
+                mw.Range(s1col_statEdit & rW & ":" & s1col_drafts & rW).ClearContents
 EntryPoint1:
                 Select Case Trim(.GetString(1, 2, 11))
                     Case "CPS520.01"
-                        PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                        PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                         RemoveValue 9, 15: RemoveValue 12, 15
                       '.PutString Trim(Ws.Range("F4")), 9, 15: Do While .OIA.Xstatus <> 0: DoEvents: Loop 'MBR ID Field
                       '.PutString Format(Trim(Ws.Range("F19")), "MMDDYY"), 12, 15: Do While .OIA.Xstatus <> 0: DoEvents: Loop 'BG SV DT Field
                     Case Else
                        .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                        PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                        PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                         RemoveValue 9, 15: RemoveValue 12, 15
                         GoTo EntryPoint1
                 End Select: .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 tDraft = 0
                 If Trim(.GetString(1, 2, 11)) <> "CPS520.01" Then 'if not blx CPS520.01, continue
                 '====== updated 06.06.2022 ======
-                    mw.Range(s1col_pndCd & rw) = Trim(.GetString(6, 6, 3)) 'Pending Code
+                    mw.Range(s1col_pndCd & rW) = Trim(.GetString(6, 6, 3)) 'Pending Code
 ReCountDraft:
                     For i = 6 To 18 Step 2 'Count Drafts
                         If Len(Trim(.GetString(i, 2, 3))) > 0 Then tDraft = tDraft + 1
@@ -60,25 +60,25 @@ ReCountDraft:
                         .SendKeys "<Pf11>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                         GoTo ReCountDraft
                     End If
-                    mw.Range(s1col_drafts & rw) = tDraft
-                    CCN = mw.Range(s1col_clamNo & rw)
-                    GridPriceCheck CCN, rw, tDraft 'Grid Price and Claim Type
+                    mw.Range(s1col_drafts & rW) = tDraft
+                    CCN = mw.Range(s1col_clamNo & rW)
+                    GridPriceCheck CCN, rW, tDraft 'Grid Price and Claim Type
                 '==============================
                 Else
-                    mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 70))
+                    mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 70))
                     GoTo NextRw
                 End If
 NextRw:
                 DoEvents
                .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-            Next rw
+            Next rW
         End With
     End If
     Set mw = Nothing: Set objSess = Nothing
     Create_MGC_Utilization_Log_Entry
 End Sub
 
-Public Sub GridPriceCheck(ByVal CCN As String, ByVal rw As Long, ByVal tDraft As Integer)
+Public Sub GridPriceCheck(ByVal CCN As String, ByVal rW As Long, ByVal tDraft As Integer)
     Dim ws As Worksheet, claimType As String, Pg As Integer, dLine As Integer, tPages As Integer
     Dim proc As String, chg As Double, dctr As Integer
     Set ws = ThisWorkbook.Worksheets("MAIN")
@@ -94,28 +94,28 @@ Public Sub GridPriceCheck(ByVal CCN As String, ByVal rw As Long, ByVal tDraft As
         End Select
         dctr = 1
         claimType = ""
-        ws.Range(s1col_statEdit & rw).ClearContents
+        ws.Range(s1col_statEdit & rW).ClearContents
         For Pg = 1 To tPages
             For dLine = 1 To 7
                 PlaceValue Format(dLine, "00"), 3, 26
                .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                ws.Range(s1col_rel & rw) = Trim(.GetString(13, 27, 2)) 'added 2023.07.13
+                ws.Range(s1col_rel & rW) = Trim(.GetString(13, 27, 2)) 'added 2023.07.13
                .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 Select Case Trim(.GetString(1, 2, 11))
                     Case "CPS450.01"
                         claimType = "HCFA"
-                        ws.Range(s1col_oldPos & rw) = Trim(.GetString(2, 6, 3))  'Current POS
+                        ws.Range(s1col_oldPos & rW) = Trim(.GetString(2, 6, 3))  'Current POS
                         If ws.Range(s1cell_aplyGridPrc) = "Y" Then
                             For c2 = 5 To 11 Step 2
                                 If Len(Trim(.GetString(c2, 4, 6))) = 0 Then Exit For
                                 chg = CDbl(Trim(.GetString(c2, 26, 7)))
                                 proc = Trim(.GetString(c2, 41, 6))
                                 If isCorrectAmount(proc, chg) = False Then
-                                    If ws.Range(s1col_statEdit & rw) <> "" Then
-                                        ws.Range(s1col_statEdit & rw) = ws.Range(s1col_statEdit & rw) & Chr(10) & _
+                                    If ws.Range(s1col_statEdit & rW) <> "" Then
+                                        ws.Range(s1col_statEdit & rW) = ws.Range(s1col_statEdit & rW) & Chr(10) & _
                                         "PRICE MISMATCH " & proc & "(Pg:" & Pg & " Ln:" & Format(dLine, "00") & ")"
                                     Else
-                                        ws.Range(s1col_statEdit & rw) = "PRICE MISMATCH " & proc & "(Pg:" & Pg & " Ln:" & Format(dLine, "00") & ")"
+                                        ws.Range(s1col_statEdit & rW) = "PRICE MISMATCH " & proc & "(Pg:" & Pg & " Ln:" & Format(dLine, "00") & ")"
                                     End If
                                 End If
                             Next c2
@@ -124,30 +124,30 @@ Public Sub GridPriceCheck(ByVal CCN As String, ByVal rw As Long, ByVal tDraft As
                         End If
                     Case "BLX2460.01"
                         claimType = "UB"
-                        ws.Range(s1col_oldPos & rw) = Trim(.GetString(1, 26, 3))  'Current POS
+                        ws.Range(s1col_oldPos & rW) = Trim(.GetString(1, 26, 3))  'Current POS
                         GoTo WrapUp
                 End Select
                 dctr = dctr + 1
                 If dctr > tDraft Then GoTo WrapUp
                .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                PlaceValue Trim(ws.Range(s1col_clamNo & rw)), 8, 15
+                PlaceValue Trim(ws.Range(s1col_clamNo & rW)), 8, 15
                 RemoveValue 9, 15: RemoveValue 12, 15
                .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             Next dLine
            .SendKeys "<Pf11>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         Next Pg
 WrapUp:
-        ws.Range(s1col_clamTyp & rw) = claimType
+        ws.Range(s1col_clamTyp & rW) = claimType
        .SendKeys "<Pf8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop 'ADDED OLD PRVCODE 2024.03.21 ****
         PlaceValue "408", 2, 37
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-        ws.Range(s1col_oldPrvCd & rw) = "'" & Trim(.GetString(3, 48, 1)) '****
+        ws.Range(s1col_oldPrvCd & rW) = "'" & Trim(.GetString(3, 48, 1)) '****
        .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
     End With
 End Sub
 
 Public Sub Release_or_Pend_Claim()
-    Dim mw As Worksheet, rw As Long, i As Integer, totalDrafts As Integer, blnRls As Boolean, j As Integer, DrftCntr As Integer, CertNo As String
+    Dim mw As Worksheet, rW As Long, i As Integer, totalDrafts As Integer, blnRls As Boolean, j As Integer, DrftCntr As Integer, CertNo As String
     DxCodes.RemoveAll: LabCodes.RemoveAll: UBRevCodes.RemoveAll: DnlInelCdExceptions.RemoveAll: ckInelDict.RemoveAll: ApplyDiscAfterDnl.RemoveAll
     PossibleHCR.RemoveAll: RemDiscAmt.RemoveAll 'ADDED 2025.03.10
     DnyByCPT.RemoveAll 'ADDED 2026.03.25
@@ -206,34 +206,38 @@ Public Sub Release_or_Pend_Claim()
     If Current_Session Then
         With objSess.Screen
             CertNo = ""
-            For rw = mw.Range(s1cell_start) To mw.Range(s1cell_end)
+            For rW = mw.Range(s1cell_start) To mw.Range(s1cell_end)
                'If mw.Range("S8") = "Y" Then If InStr(mw.Range("B" & rw), "Grid price mismatch") > 0 Then GoTo NextRw 'Removed 08.03.2022
-                If mw.Rows(rw & ":" & rw).Hidden = True Then GoTo NextRw
-                mw.Range(s1cell_curRow) = rw
+                If mw.Rows(rW & ":" & rW).Hidden = True Then GoTo NextRw
+                mw.Range(s1cell_curRow) = rW
                 If mw.Range(s1cell_SeqOrdr) = "Y" Then 'ADDED 2024.05.23
-                    If CertNo = Trim(mw.Range(slcol_CertNo & rw)) Then GoTo NextRw
+                    If CertNo = Trim(mw.Range(slcol_CertNo & rW)) Then GoTo NextRw
                 End If
-                If mw.Range(s1cell_aplyTodUpdt) = "Y" Then If TOD_Update(mw.Range(s1col_clamNo & rw), rw) <> True Then GoTo NextRw
+                If mw.Range(s1cell_aplyTodUpdt) = "Y" Then If TOD_Update(mw.Range(s1col_clamNo & rW), rW) <> True Then GoTo NextRw
 EntryPoint1:
                .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 Select Case Trim(.GetString(1, 2, 11))
                     Case "CPS520.01"
-                            PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                            PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                             RemoveValue 9, 15: RemoveValue 12, 15
                     Case Else
                            .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                            PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                            PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                             RemoveValue 9, 15: RemoveValue 12, 15
                             GoTo EntryPoint1
                 End Select
-                totalDrafts = mw.Range(s1col_drafts & rw)
+                totalDrafts = mw.Range(s1col_drafts & rW)
                .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                If mw.Range(slcell_DelCPI) = "Y" Then 'ADDED 2026.10.15
+                    .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    If REMOVE_CPI_INDICATOR(rW, mw.Range(slcell_dCPInD)) <> True Then GoTo NextRw
+                End If
                 If Trim(.GetString(1, 2, 11)) <> "CPS520.01" Then
                     j = 1
                     For i = 1 To totalDrafts
 Line_DraftEntry:
                        .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                        PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                        PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                         RemoveValue 9, 15: RemoveValue 12, 15
                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                         blnRls = False ' Lst Rls For Bill?
@@ -265,56 +269,57 @@ Line_DraftEntry:
                         End If
                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                         If Trim(.GetString(1, 2, 11)) = "CPS850.01" Then 'ADDED 2024.12.11
-                            mw.Range(slcol_CodedOpi & rw) = Trim(.GetString(15, 59, 4)) 'OPI
+                            mw.Range(slcol_CodedOpi & rW) = Trim(.GetString(15, 59, 4)) 'OPI
                             Select Case mw.Range(slcell_AplyOPI)
                                 Case "Y", "D" 'ADDED DROP DONW D Just to Remove
-                                    If mw.Range(slcell_AplyOPI) = "Y" Then PlaceValue Trim(mw.Range(slcol_NewOpi & rw)), 22, 58 'New Provider OPI
+                                    If mw.Range(slcell_AplyOPI) = "Y" Then PlaceValue Trim(mw.Range(slcol_NewOpi & rW)), 22, 58 'New Provider OPI
                                     If mw.Range(slcell_AplyOPI) = "D" Then RemoveValue 22, 58 'Remove Current OPI
                                     PlaceValue "x", 23, 52 'CHANGE OPI
                                    .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                                     If Trim(.GetString(1, 2, 11)) = "CPS850.01" Then 'ERROR OCCURED
-                                        mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 60))
+                                        mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 60))
                                         GoTo NextRw
                                     Else
                                        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                                         PlaceValue "850", 2, 37
                                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                                        mw.Range(slcol_CodedOpi & rw) = Trim(.GetString(15, 59, 4)) 'OPI
+                                        mw.Range(slcol_CodedOpi & rW) = Trim(.GetString(15, 59, 4)) 'OPI
                                     End If
                             End Select
                         End If
                         If mw.Range(s1cell_aply850Nt) = "APPEND ON CURRENT NOTE" Or mw.Range(s1cell_aply850Nt) = "2ND LINE ONLY" Then 'Added 02.14.2023
-                            Call PlaceNewCSRNote(rw, CStr(mw.Range(s1cell_aply850Nt)))
+                            Call PlaceNewCSRNote(rW, CStr(mw.Range(s1cell_aply850Nt)))
                         End If
                         If mw.Range(s1cell_chngeDxCd) = "Y" Then  '07/19/2021 - Change DxCodes 850 Screen
-                            PlaceValue Trim(mw.Range(s1col_dxCd & rw)), 23, 6 'DxCode
+                            PlaceValue Trim(mw.Range(s1col_dxCd & rW)), 23, 6 'DxCode
                             PlaceValue "Y", 23, 14 'ICD10
                         End If
                         If mw.Range(s1cell_aplyIntZip) = "Y" Then  'Added 2022.11.29
                             PlaceValue "X", 29, 26
                            .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                             If Trim(.GetString(1, 2, 11)) = "CPS325.01" Then
-                                PlaceValue Trim(mw.Range(s1col_zip & rw)), 5, 69
-                                PlaceValue Trim(mw.Range(s1col_intNo & rw)), 7, 30
+                                PlaceValue Trim(mw.Range(s1col_zip & rW)), 5, 69
+                                PlaceValue Trim(mw.Range(s1col_intNo & rW)), 7, 30
                                .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                             End If
                         End If
                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                         If Trim(.GetString(1, 2, 11)) = "CPS910.01" Then 'Added 2022.03.03
-                            PlaceValue Trim(mw.Range(s1col_tod & rw)), 5, 60 'TOD
+                            PlaceValue Trim(mw.Range(s1col_tod & rW)), 5, 60 'TOD
                            .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                              If Trim(.GetString(1, 2, 11)) = "CPS910.01" Then
-                               mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 70))
+                               mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 70))
                                GoTo NextRw
                              End If
                         End If
                         If mw.Range(s1cell_aplyCondNt) = "Y" Then  'Condition Noted Added 12/02/2021
-                           If Add_Condition_Note(mw, rw) <> True Then GoTo NextRw
+                           If Add_Condition_Note(mw, rW) <> True Then GoTo NextRw
                         End If
                         If mw.Range(s1cell_aplyCondAfv) = "Y" Then  'Condition AFV Added 2023.02.10
-                           If Update_Condition_AFV(mw, rw) <> True Then GoTo NextRw
+                           If Update_Condition_AFV(mw, rW) <> True Then GoTo NextRw
                         End If
-                        Select Case UCase(Trim(mw.Range(s1col_clamTyp & rw)))
+                        
+                        Select Case UCase(Trim(mw.Range(s1col_clamTyp & rW)))
                            Case "UB"
                                '====== added 05.06.2022 ======
                                 FromDate = .GetString(2, 63, 6)
@@ -327,37 +332,37 @@ Line_DraftEntry:
                                     RemoveValue 2, 75: PlaceValue ServDate, 2, 75
                                 End If
                                '==============================
-                               IneligiblityCodes "UB", rw '2023.02.17 - Added Ineligiblity Procedures
+                               IneligiblityCodes "UB", rW '2023.02.17 - Added Ineligiblity Procedures
                                'If UB_Data_Entry(mw, rw) = 0 Then GoTo NextRw
                                If mw.Range(s1cell_ChkPerDiem) = "Y" Then 'Added 2023.03.13
-                                    UB_Per_Diem_Process mw, rw
+                                    UB_Per_Diem_Process mw, rW
                                     GoTo NextRw
                                 Else
-                                    If UB_Data_Entry(mw, rw) = 0 Then
-                                        CertNo = Trim(mw.Range(slcol_CertNo & rw)) 'ADDED 2024.05.23
+                                    If UB_Data_Entry(mw, rW) = 0 Then
+                                        CertNo = Trim(mw.Range(slcol_CertNo & rW)) 'ADDED 2024.05.23
                                         GoTo NextRw
                                     Else
                                         CertNo = ""  'ADDED 2024.05.23
                                     End If
                                 End If
                            Case "HCFA"
-                               IneligiblityCodes "HCFA", rw '2023.02.17 - Added Ineligiblity Procedures
-                               If HCFA_Data_Entry(mw, rw) = 0 Then
-                                    CertNo = Trim(mw.Range(slcol_CertNo & rw)) 'ADDED 2024.05.23
+                               IneligiblityCodes "HCFA", rW '2023.02.17 - Added Ineligiblity Procedures
+                               If HCFA_Data_Entry(mw, rW) = 0 Then
+                                    CertNo = Trim(mw.Range(slcol_CertNo & rW)) 'ADDED 2024.05.23
                                     GoTo NextRw
                                Else
                                 CertNo = "" 'ADDED 2024.05.23
                                End If
                            Case Else
-                               mw.Range(s1col_statEdit & rw) = "INVALID CLAIM TYPE."
+                               mw.Range(s1col_statEdit & rW) = "INVALID CLAIM TYPE."
                                GoTo NextRw
                         End Select
 NextDraft:
                         DoEvents: j = j + 1
                     Next i 'Next Draft
-                    mw.Range(s1col_statEdit & rw) = "DONE."
+                    mw.Range(s1col_statEdit & rW) = "DONE."
                 Else
-                    mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 70))
+                    mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 70))
                     GoTo NextRw
                 End If
 NextRw: 'Next row data
@@ -370,7 +375,7 @@ NextRw: 'Next row data
                
                
                
-            Next rw
+            Next rW
         End With
     End If
     Create_MGC_Utilization_Log_Entry
@@ -379,37 +384,37 @@ Obj_Release:
     MsgBox "Process is finished.", vbInformation, ThisWorkbook.Name
 End Sub
 
-Public Function Add_Condition_Note(ByVal mw As Worksheet, rw As Long) As Boolean
+Public Function Add_Condition_Note(ByVal mw As Worksheet, rW As Long) As Boolean
     Add_Condition_Note = False
     With objSess.Screen
        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         PlaceValue "910", 2, 37
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-        PlaceValue mw.Range(s1col_condNt & rw), 7, 6
+        PlaceValue mw.Range(s1col_condNt & rW), 7, 6
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If Trim(.GetString(1, 2, 10)) = "CPS910.01" Then
-           mw.Range(s1col_statEdit & rw) = "ERROR ADDING CONDITION NOTE": Exit Function
+           mw.Range(s1col_statEdit & rW) = "ERROR ADDING CONDITION NOTE": Exit Function
         End If
         Add_Condition_Note = True
     End With
 End Function
 
-Public Function Update_Condition_AFV(ByVal mw As Worksheet, rw As Long) As Boolean 'Added 2023.02.10
+Public Function Update_Condition_AFV(ByVal mw As Worksheet, rW As Long) As Boolean 'Added 2023.02.10
     Update_Condition_AFV = False
     With objSess.Screen
        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         PlaceValue "910", 2, 37: Do While .OIA.Xstatus <> 0: DoEvents: Loop
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-        PlaceValue Trim(mw.Range(s1col_afv & rw)), 5, 68: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+        PlaceValue Trim(mw.Range(s1col_afv & rW)), 5, 68: Do While .OIA.Xstatus <> 0: DoEvents: Loop
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If Trim(.GetString(1, 2, 10)) = "CPS910.01" Then
-           mw.Range(s1col_statEdit & rw) = "ERROR UPDATTNG CONDITION AFV FIELD": Exit Function
+           mw.Range(s1col_statEdit & rW) = "ERROR UPDATTNG CONDITION AFV FIELD": Exit Function
         End If
         Update_Condition_AFV = True
     End With
 End Function
 
-Public Sub Data_Entry_In_Cps506(ByRef mw As Worksheet, Optional rw As Long = 1048576)
+Public Sub Data_Entry_In_Cps506(ByRef mw As Worksheet, Optional rW As Long = 1048576)
     With objSess.Screen
         PlaceValue Trim(mw.Range(s1cell_rlsCode)), 3, 13 'Rls
         PlaceValue Trim(mw.Range(s1cell_lstRls)), 3, 39 'Lst Rls
@@ -420,25 +425,25 @@ Public Sub Data_Entry_In_Cps506(ByRef mw As Worksheet, Optional rw As Long = 104
         PlaceValue Trim(mw.Range(s1cell_distUnit)), 5, 13 'Dist Unit
         PlaceValue Trim(mw.Range(s1cell_eob)), 5, 24 'EOB
         PlaceValue Trim(mw.Range(s1cell_ck)), 5, 31 'CK
-        If Len(Trim(mw.Range(s1col_EobPerClm & rw))) > 0 Then 'Added 2023.12.20
-            Place_EOB_Notes Trim(mw.Range(s1col_EobPerClm & rw)) 'Added 2023.12.20
+        If Len(Trim(mw.Range(s1col_EobPerClm & rW))) > 0 Then 'Added 2023.12.20
+            Place_EOB_Notes Trim(mw.Range(s1col_EobPerClm & rW)) 'Added 2023.12.20
         Else
             Place_EOB_Notes Trim(mw.Range(s1cell_eobNote))  '2022.05.16
         End If
       'PLACEVALUE Trim(mw.Range("H8")), 16, 36: Do While .OIA.Xstatus <> 0: DoEvents: Loop 'EOB Note
        PlaceValue Trim(mw.Range(s1cell_payee)), 7, 8 'Payee
         If mw.Range(s1cell_payee) = "2" Then 'Added 05.12.2023
-            PlaceValue Left(Trim(mw.Range(s1col_provName & rw)), 28), 10, 18 '3rd Name 28max
-            PlaceValue Trim(Left(mw.Range(s1col_provAdd & rw), 38)), 11, 18 'Addr1 38max
-            If Len(Trim(mw.Range(s1col_provAdd & rw))) > 38 Then
-                PlaceValue Trim(Mid(mw.Range(s1col_provAdd & rw), 39, 38)), 12, 18 'Addr2 38max
+            PlaceValue Left(Trim(mw.Range(s1col_provName & rW)), 28), 10, 18 '3rd Name 28max
+            PlaceValue Trim(Left(mw.Range(s1col_provAdd & rW), 38)), 11, 18 'Addr1 38max
+            If Len(Trim(mw.Range(s1col_provAdd & rW))) > 38 Then
+                PlaceValue Trim(Mid(mw.Range(s1col_provAdd & rW), 39, 38)), 12, 18 'Addr2 38max
             End If
-            PlaceValue Left(Trim(mw.Range(s1col_city & rw)), 20), 13, 18 'City 20max
-            PlaceValue Left(Trim(mw.Range(s1col_state & rw)), 2), 13, 43 'St 2max
-            PlaceValue Left(Trim(mw.Range(s1col_zip2 & rw)), 6), 13, 52 'Zip 6max
+            PlaceValue Left(Trim(mw.Range(s1col_city & rW)), 20), 13, 18 'City 20max
+            PlaceValue Left(Trim(mw.Range(s1col_state & rW)), 2), 13, 43 'St 2max
+            PlaceValue Left(Trim(mw.Range(s1col_zip2 & rW)), 6), 13, 52 'Zip 6max
         ElseIf mw.Range(s1cell_payee) = "3" Then
-            PlaceValue Format(Trim(mw.Range(s1col_splitEe & rw)), "0.00"), 9, 22 'Split EE
-            PlaceValue Format(Trim(mw.Range(s1col_splitPr & rw)), "0.00"), 9, 41 'Split PR
+            PlaceValue Format(Trim(mw.Range(s1col_splitEe & rW)), "0.00"), 9, 22 'Split EE
+            PlaceValue Format(Trim(mw.Range(s1col_splitPr & rW)), "0.00"), 9, 41 'Split PR
         End If
     End With
 End Sub
@@ -651,31 +656,31 @@ End Sub
 
 Public Function CheckTimeUnits(mw As Worksheet) As Boolean 'added 05.06.2022
     CheckTimeUnits = True
-    For rw = mw.Range(s1cell_start) To mw.Range(s1cell_end)
-        myTU = "": myTU = Trim(mw.Range(s1col_tmeUnit & rw))
+    For rW = mw.Range(s1cell_start) To mw.Range(s1cell_end)
+        myTU = "": myTU = Trim(mw.Range(s1col_tmeUnit & rW))
         If myTU = "" Then
-            mw.Range(s1col_tmeUntStat & rw) = "No listed 'TIME UNIT' value."
+            mw.Range(s1col_tmeUntStat & rW) = "No listed 'TIME UNIT' value."
             CheckTimeUnits = False
             GoTo NxtItem
         End If
         If IsNumeric(myTU) = False Then
-            mw.Range(s1col_tmeUntStat & rw) = "Unable to do mathemetical procedures with the listed 'TIME UNIT' value."
+            mw.Range(s1col_tmeUntStat & rW) = "Unable to do mathemetical procedures with the listed 'TIME UNIT' value."
             CheckTimeUnits = False
         Else
             myTU = CDbl(myTU)
         End If
         If myTU < 0 Then
-            mw.Range(s1col_tmeUntStat & rw) = "Listed 'TIME UNIT' value is a negative number."
+            mw.Range(s1col_tmeUntStat & rW) = "Listed 'TIME UNIT' value is a negative number."
             CheckTimeUnits = False
         Else
-            mw.Range(s1col_tmeUnit & rw) = Format(myTU, "0")
+            mw.Range(s1col_tmeUnit & rW) = Format(myTU, "0")
         End If
         If myTU > 99 Then
-            mw.Range(s1col_tmeUntStat & rw) = "Listed 'TIME UNIT' value exceeds 99."
+            mw.Range(s1col_tmeUntStat & rW) = "Listed 'TIME UNIT' value exceeds 99."
             CheckTimeUnits = False
         End If: DoEvents
 NxtItem:
-    Next rw
+    Next rW
 End Function
 
 Public Function CheckCD(mw As Worksheet) As Boolean 'added 05.06.2022
@@ -699,7 +704,7 @@ Public Function CheckCD(mw As Worksheet) As Boolean 'added 05.06.2022
     End If
 End Function
 
-Public Sub PlaceNewCSRNote(ByVal rw As Long, ByVal opt As String) 'added 02.14.2023
+Public Sub PlaceNewCSRNote(ByVal rW As Long, ByVal opt As String) 'added 02.14.2023
     Dim mw As Worksheet
     Dim noteEntry As Variant, n As Integer, lineEntry As String, r As Integer
     Set mw = Sheet1
@@ -707,17 +712,17 @@ Public Sub PlaceNewCSRNote(ByVal rw As Long, ByVal opt As String) 'added 02.14.2
         PlaceValue "x", 29, 21 'CHG FIELD
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If Trim(.GetString(1, 71, 10)) <> "BLX120.01" Then 'Note Screen
-            mw.Range(s1col_statEdit & rw) = Trim(mw.Range(s1col_statEdit & rw) & " UNABLE TO REACH CPS110 SCREEN.")
+            mw.Range(s1col_statEdit & rW) = Trim(mw.Range(s1col_statEdit & rW) & " UNABLE TO REACH CPS110 SCREEN.")
             Exit Sub
         End If
         lineEntry = ""
         If opt = "APPEND ON CURRENT NOTE" Then
             r = 6
-            noteEntry = Split(Trim(.GetString(6, 11, 60)) & " " & Trim(.GetString(7, 11, 60)) & Trim(mw.Range(s1col_850note & rw)), " ")
+            noteEntry = Split(Trim(.GetString(6, 11, 60)) & " " & Trim(.GetString(7, 11, 60)) & Trim(mw.Range(s1col_850note & rW)), " ")
             RemoveValue 6, 11: RemoveValue 7, 11
         ElseIf opt = "2ND LINE ONLY" Then
             r = 7
-            noteEntry = Split(Trim(mw.Range(s1col_850note & rw)), " ")
+            noteEntry = Split(Trim(mw.Range(s1col_850note & rW)), " ")
         End If
         For n = 0 To UBound(noteEntry)
             lineEntry = lineEntry & " " & noteEntry(n)
@@ -730,14 +735,14 @@ Public Sub PlaceNewCSRNote(ByVal rw As Long, ByVal opt As String) 'added 02.14.2
         Next n
         If Len(Trim(lineEntry)) > 0 Then PlaceValue Trim(lineEntry), r, 11 'NT FIELD
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-        mw.Range(s1col_statEdit & rw) = Trim(mw.Range(s1col_statEdit & rw) & " CSR NOTE UPDATED.")
+        mw.Range(s1col_statEdit & rW) = Trim(mw.Range(s1col_statEdit & rW) & " CSR NOTE UPDATED.")
        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         PlaceValue "850", 2, 37
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
     End With
 End Sub
 
-Public Function IneligiblityCodes(myType As String, rw As Long) 'Ineligibility Codes - Added 2023.02.17
+Public Function IneligiblityCodes(myType As String, rW As Long) 'Ineligibility Codes - Added 2023.02.17
     Dim lN As Integer, lP As Integer, cD As String
     With objSess.Screen
         If Sheet1.Range(s1cell_inelCode) <> "" Then
@@ -745,10 +750,10 @@ Public Function IneligiblityCodes(myType As String, rw As Long) 'Ineligibility C
            'LR = Sheet8.Cells(Sheet8.Cells.Rows.Count, "K").End(xlUp).Row
            'If LR < 2 Then
             If DnyByCPT.Count < 1 Then
-                If Sheet1.Range(s1col_statEdit & rw) = "" Then
-                    Sheet1.Range(s1col_statEdit & rw) = "No data in 'CPT DENIAL' column. Ineligibility procedures were not done."
+                If Sheet1.Range(s1col_statEdit & rW) = "" Then
+                    Sheet1.Range(s1col_statEdit & rW) = "No data in 'CPT DENIAL' column. Ineligibility procedures were not done."
                 Else
-                    Sheet1.Range(s1col_statEdit & rw) = Sheet1.Range(s1col_statEdit & rw).Text & Chr(10) & "No data in 'CPT DENIAL' column. Ineligibility procedures were not done."
+                    Sheet1.Range(s1col_statEdit & rW) = Sheet1.Range(s1col_statEdit & rW).Text & Chr(10) & "No data in 'CPT DENIAL' column. Ineligibility procedures were not done."
                 End If: Exit Function
             End If
             Select Case myType
@@ -869,7 +874,7 @@ EH:
     End
 End Function
 
-Public Sub HCFA_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 ADJUSTED 2025.08.08
+Public Sub HCFA_APCode_Entry(ws As Worksheet, rW As Long) 'added 03.23.2023 ADJUSTED 2025.08.08
     Dim i As Integer, l As Integer
     With objSess.Screen
         If Trim(.GetString(1, 5, 6)) = "506.01" Then
@@ -878,7 +883,7 @@ Public Sub HCFA_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 ADJU
            .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             l = 15
             For i = 5 To 11 Step 2
-                If .GetString(i, 4, 6) <> "" Then PlaceValue ws.Range(s1col_2ndApCd & rw), i + l, 68: DoEvents
+                If .GetString(i, 4, 6) <> "" Then PlaceValue ws.Range(s1col_2ndApCd & rW), i + l, 68: DoEvents
                 l = l - 1
             Next i
         End If
@@ -887,7 +892,7 @@ Public Sub HCFA_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 ADJU
     End With
 End Sub
 
-Public Sub UB_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 'ADJUSTED 2025.08.08
+Public Sub UB_APCode_Entry(ws As Worksheet, rW As Long) 'added 03.23.2023 'ADJUSTED 2025.08.08
     Dim i As Integer, l As Integer
     With objSess.Screen
         If Trim(.GetString(1, 5, 6)) = "506.01" Then
@@ -896,7 +901,7 @@ Public Sub UB_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 'ADJUS
            .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             l = 0
             For i = 6 To 9
-                If .GetString(i, 4, 6) <> "" Then PlaceValue ws.Range(s1col_2ndApCd & rw), 10, 46 + l: DoEvents
+                If .GetString(i, 4, 6) <> "" Then PlaceValue ws.Range(s1col_2ndApCd & rW), 10, 46 + l: DoEvents
                 l = l + 3
             Next i
         End If
@@ -906,40 +911,40 @@ Public Sub UB_APCode_Entry(ws As Worksheet, rw As Long) 'added 03.23.2023 'ADJUS
 End Sub
 
 Public Sub ConditionalSelect_Scraper() 'added 2023.03.30
-    Dim CCN As String, rw As Long
+    Dim CCN As String, rW As Long
     Set mw = ThisWorkbook.Worksheets("CONDITION SELECT SCRAPER")
     If Current_Session Then
         With objSess.Screen
-            For rw = mw.Range("E2") To mw.Range("E3")
+            For rW = mw.Range("E2") To mw.Range("E3")
                .SendKeys "<PF9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop 'ADDED 2024.06.13
-                CCN = mw.Range("B" & rw)
-                mw.Range("E4") = rw
-                If Len(mw.Range("B" & rw)) < 11 Then mw.Range("A" & rw) = "Invalid CCN": GoTo NextRw
-                If mw.Rows(rw & ":" & rw).Hidden = True Then GoTo NextRw
+                CCN = mw.Range("B" & rW)
+                mw.Range("E4") = rW
+                If Len(mw.Range("B" & rW)) < 11 Then mw.Range("A" & rW) = "Invalid CCN": GoTo NextRw
+                If mw.Rows(rW & ":" & rW).Hidden = True Then GoTo NextRw
                 If .GetString(1, 2, 9) <> "CPS520.01" Then
                     MsgBox "CPS520.01(GJBB) screen not detected": End
                 End If
                .SendKeys "<PF9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 PlaceValue CCN, 8, 15
                .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                If .GetString(1, 2, 9) = "CPS520.01" Then mw.Range("A" & rw) = Trim(.GetString(31, 2, 70)): GoTo NextRw
+                If .GetString(1, 2, 9) = "CPS520.01" Then mw.Range("A" & rW) = Trim(.GetString(31, 2, 70)): GoTo NextRw
                .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 PlaceValue "x", 29, 9
                .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 If .GetString(1, 2, 9) <> "CPS920.01" Then
-                    mw.Range("A" & rw) = "Unable to reach CPS920 Screen"
+                    mw.Range("A" & rW) = "Unable to reach CPS920 Screen"
                    .SendKeys "<PF9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                     GoTo NextRw
                 End If
-                Call ScapeConditional(mw, rw)
+                Call ScapeConditional(mw, rW)
 NextRw:
                 DoEvents
-            Next rw
+            Next rW
         End With
     End If
 End Sub
 
-Public Sub ScapeConditional(ByVal mw As Worksheet, ByVal rw As Long) 'added 2023.03.30
+Public Sub ScapeConditional(ByVal mw As Worksheet, ByVal rW As Long) 'added 2023.03.30
     Dim x As Long, lastRow As Long, TotalRecords As Long, Page As Integer
     With objSess.Screen
     Page = 1
@@ -948,10 +953,10 @@ NextPage:
             lastRow = mw.Cells(Rows.Count, "D").End(xlUp).Row + 1
             If Trim(.GetString(x, 4, 4)) = "" Then
                .SendKeys "<PF9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                mw.Range("A" & rw) = "Done: Total Records = " & TotalRecords
+                mw.Range("A" & rW) = "Done: Total Records = " & TotalRecords
                 Exit Sub
             End If
-            mw.Range("D" & lastRow) = mw.Range("B" & rw) 'CCN
+            mw.Range("D" & lastRow) = mw.Range("B" & rW) 'CCN
             mw.Range("E" & lastRow) = "'" & Trim(.GetString(x, 4, 4)) 'CODE
             mw.Range("F" & lastRow) = "'" & Trim(.GetString(x, 9, 24)) 'DESCRIPTION
             mw.Range("G" & lastRow) = "'" & Trim(.GetString(x, 34, 2)) 'TOD
@@ -975,7 +980,7 @@ NextPage:
                 Page = Page + 1: GoTo NextPage
             End If
          End If
-         mw.Range("A" & rw) = "Done: Total Records = " & TotalRecords
+         mw.Range("A" & rW) = "Done: Total Records = " & TotalRecords
     End With
 End Sub
 
@@ -1009,7 +1014,7 @@ ExtFunc:
     Total_Amt_858 = Format(Amt, "#.00")
 End Function
 
-Public Function Apply_BondClinic(ByVal rw As Integer, lN As Integer) 'added 04.11.2023
+Public Function Apply_BondClinic(ByVal rW As Integer, lN As Integer) 'added 04.11.2023
     Dim Chrg As Double, InelAmt As Double, Amt997 As Double, z As Integer
     Select Case lN
         Case 5: z = 9
@@ -1048,14 +1053,14 @@ Public Function Apply_BondClinic(ByVal rw As Integer, lN As Integer) 'added 04.1
     End With
 End Function
 
-Public Function CollectInel700(ByVal mw As Worksheet, ByVal rw As Long) As Dictionary 'added 04.11.2023
+Public Function CollectInel700(ByVal mw As Worksheet, ByVal rW As Long) As Dictionary 'added 04.11.2023
     Dim idx As Integer, i As Integer, j As Integer, InelToFlagDict As New Dictionary
     InelToFlag = "700": InelToFlagDict.RemoveAll
     With objSess.Screen
        .SendKeys "<Pf8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         PlaceValue "408", 2, 37
        .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-        If .GetString(1, 2, 9) <> "CPS408.01" Then mw.Range(s1col_statEdit & rw) = "DONE."
+        If .GetString(1, 2, 9) <> "CPS408.01" Then mw.Range(s1col_statEdit & rW) = "DONE."
         idx = 0
 NextPage:
         For i = 6 To 20 Step 14
@@ -1077,15 +1082,15 @@ NextPage:
     End With
 End Function
 
-Public Function Plan_ID_UpdateByClaimNo(rw As Long)  'ADDED 2023.04.12
+Public Function Plan_ID_UpdateByClaimNo(rW As Long)  'ADDED 2023.04.12
     Dim ClaimNo As String, SeqNo As String, NewPlanID As String, UpDt As String, TP As String, Family As String, ws As Worksheet
     Set ws = ThisWorkbook.Worksheets("MAIN")
     Family = "YES"
     UpDt = Format(Now, "MMDDYY")
     TP = "MP"
-    ClaimNo = ws.Range(s1col_clamNo & rw)
-    SeqNo = ws.Range(s1col_seqNo & rw)
-    NewPlanID = ws.Range(s1col_newPlanId & rw)  'HIC
+    ClaimNo = ws.Range(s1col_clamNo & rW)
+    SeqNo = ws.Range(s1col_seqNo & rW)
+    NewPlanID = ws.Range(s1col_newPlanId & rW)  'HIC
 Retry:
     With objSess.Screen
        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
@@ -1105,16 +1110,16 @@ Retry:
                 PlaceValue NewPlanID, x, 54 'Plan ID
                .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 If Len(Trim(.GetString(30, 2, 79))) > 0 Then
-                    ws.Range(s1col_hicStat & rw) = Trim(.GetString(30, 2, 79))
+                    ws.Range(s1col_hicStat & rW) = Trim(.GetString(30, 2, 79))
                 ElseIf Len(Trim(.GetString(31, 2, 79))) > 0 Then
-                    ws.Range(s1col_hicStat & rw) = Trim(.GetString(31, 2, 79))
+                    ws.Range(s1col_hicStat & rW) = Trim(.GetString(31, 2, 79))
                 Else
-                    ws.Range(s1col_hicStat & rw) = "PLAN ID FIELD UPDATED."
+                    ws.Range(s1col_hicStat & rW) = "PLAN ID FIELD UPDATED."
                 End If
                 GoTo Skip
             End If: DoEvents
         Next x
-        ws.Range(s1col_hicStat & rw) = "NO MATCHING SEQ NO."
+        ws.Range(s1col_hicStat & rW) = "NO MATCHING SEQ NO."
 Skip:
        .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         PlaceValue "850", 2, 37
@@ -1127,7 +1132,7 @@ Skip:
         End If
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If .GetString(1, 2, 9) <> "CPS506.01" Then
-            ws.Range(s1col_statEdit & rw) = "UNABLE TO MAP CLAIM RELEASE SCREEN"
+            ws.Range(s1col_statEdit & rW) = "UNABLE TO MAP CLAIM RELEASE SCREEN"
             End
         End If
         Set ws = Nothing
@@ -1157,7 +1162,7 @@ Public Sub ByPassDuplicate(claimType As String) 'added 05.23.2023
     End With
 End Sub
 
-Public Function CHECK_INEL_CODE(ByVal rw As Long) As Boolean  'Added 2024.02.21
+Public Function CHECK_INEL_CODE(ByVal rW As Long) As Boolean  'Added 2024.02.21
     Dim i As Integer, j As Integer, InelCode As String, iExists As String
     CHECK_INEL_CODE = False: iExists = ""
     With objSess.Screen
@@ -1184,10 +1189,57 @@ JustExit:
         PlaceValue "506", 2, 37
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If CHECK_INEL_CODE = True Then
-            Sheet1.Range(s1col_statEdit & rw) = "CHECK INEL CODE:" & iExists
+            Sheet1.Range(s1col_statEdit & rW) = "CHECK INEL CODE:" & iExists
         End If
     End With
 End Function
+
+Public Function REMOVE_CPI_INDICATOR(ByVal rW As Long, ByVal CPInd As String) As Boolean  ' ADDED 2026.10.15
+    REMOVE_CPI_INDICATOR = True
+    With objSess.Screen
+        If Len(Trim(.GetString(13, 79, 1))) > 0 Then
+            If Len(Trim(CPInd)) > 0 Then
+                If Trim(.GetString(13, 79, 1)) = Trim(CPInd) Then
+                    PlaceValue "x", 29, 9
+                   .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    PlaceValue "x", 29, 79
+                   .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    RemoveValue 1, 49: RemoveValue 1, 51: RemoveValue 1, 58
+                   .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    If Trim(.GetString(1, 2, 11)) = "CPS700.01" Then
+                        Sheet1.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 77))
+                        REMOVE_CPI_INDICATOR = False: LOG_BACK_OUT True
+                        Exit Function
+                    End If
+                End If
+            Else
+                PlaceValue "x", 29, 9
+               .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                PlaceValue "x", 29, 79
+               .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                RemoveValue 1, 49: RemoveValue 1, 51: RemoveValue 1, 58
+               .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                If Trim(.GetString(1, 2, 11)) = "CPS700.01" Then
+                    Sheet1.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 77))
+                    REMOVE_CPI_INDICATOR = False: LOG_BACK_OUT True
+                    Exit Function
+                End If
+            End If
+        End If
+    End With
+End Function
+
+Public Sub LOG_BACK_OUT(ByVal BLN As Boolean) 'ADDED 2026.10.20
+    If BLN <> True Then Exit Sub
+    With objSess.Screen
+       .SendKeys "<PF22>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+        PlaceValue "i GJBB", 31, 15
+       .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+        PlaceValue "GJBB", 31, 15
+       .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+       .SendKeys "<PF9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+    End With
+End Sub
 
 Public Sub SET_DEFAULT() 'ADDED 2024.05.02
     With ThisWorkbook.Worksheets("MAIN")
@@ -1277,5 +1329,8 @@ Public Sub SET_DEFAULT() 'ADDED 2024.05.02
         .Range(s1cell_idHCR) = "Y" 'ADDED 2025.12.15
         .Range(s1cell_2ndInel_001) = "N" 'ADDED 2026.03.25
         .Range(s1cell_vldteAmtPdByCpt) = "N" 'ADDED 2026.03.31
+        .Range(slcell_DelCPI) = "Y" 'ADDED 2026.10.15
+        .Range(slcell_dCPInD) = "C" 'ADDED 2026.10.15
+        
     End With
 End Sub

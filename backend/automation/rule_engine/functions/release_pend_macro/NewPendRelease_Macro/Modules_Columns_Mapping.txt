@@ -92,6 +92,9 @@ Public Const s1cell_2ndInel_001 = "AI6" 'ADDED 2026.03.25
 Public Const s1cell_DA = "AI8" 'ADDED 2026.09.01
 Public Const s1cell_DA_VAL = "AI9" 'ADDED 2026.09.01
 
+Public Const slcell_DelCPI = "AI10" 'ADDED 2026.10.15
+Public Const slcell_dCPInD = "AK10" 'ADDED 2026.10.15
+
 Public Const s1col_clamNo = "A"
 Public Const s1col_statEdit = "B"
 Public Const s1col_clamTyp = "C"

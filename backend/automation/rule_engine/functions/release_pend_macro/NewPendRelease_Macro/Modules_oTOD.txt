@@ -1,21 +1,21 @@
-Public Function TOD_Update(ByVal CCN As String, ByVal rw As Long) As Boolean
+Public Function TOD_Update(ByVal CCN As String, ByVal rW As Long) As Boolean
     Dim mw As Worksheet, i As Integer, totalDrafts As Integer, blnRls As Boolean, j As Integer
     Dim myTOD As String, myRCN As String, totalDraft As Integer, PgCtr As Integer
     TOD_Update = False
     Set mw = ThisWorkbook.Worksheets("MAIN")
     With objSess.Screen
         If mw.Range(s1cell_aplyGridPrc) = "Y" Then 'Added 04.28.2022
-            If InStr(mw.Range(s1col_statEdit & rw), "GRID PRICE MISMATCH") > 0 Then GoTo NextClaim
+            If InStr(mw.Range(s1col_statEdit & rW), "GRID PRICE MISMATCH") > 0 Then GoTo NextClaim
         End If
-        If CheckTOD(mw, rw) = False Then
-            mw.Range(s1col_statEdit & rw) = "CHECK TOD VALUE": GoTo NextClaim
+        If CheckTOD(mw, rW) = False Then
+            mw.Range(s1col_statEdit & rW) = "CHECK TOD VALUE": GoTo NextClaim
         End If
-        mw.Range(s1cell_curRow) = rw
+        mw.Range(s1cell_curRow) = rW
 EntryPoint1:
        .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         Select Case Trim(.GetString(1, 2, 11))
             Case "CPS520.01"
-                PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+                PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
                 RemoveValue 9, 15: RemoveValue 12, 15
             Case Else
                .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
@@ -25,7 +25,7 @@ EntryPoint1:
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
         If Trim(.GetString(1, 2, 11)) <> "CPS520.01" Then
            .SendKeys "<Pf9>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-            PlaceValue Trim(mw.Range(s1col_clamNo & rw)), 8, 15
+            PlaceValue Trim(mw.Range(s1col_clamNo & rW)), 8, 15
             RemoveValue 9, 15: RemoveValue 12, 15
            .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             PlaceValue "01", 3, 26
@@ -47,7 +47,7 @@ NextConditionPage:
                     Case "99", "00"
                         PlaceValue myRCN, 2, 18: PlaceValue "X", 29, 55
                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                        PlaceValue Format(Trim(mw.Range(s1col_tod & rw)), "00"), 5, 60
+                        PlaceValue Format(Trim(mw.Range(s1col_tod & rW)), "00"), 5, 60
                        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                         If Trim(.GetString(1, 2, 11)) <> "CPS910.01" Then
                            .SendKeys "<PF8>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
@@ -58,7 +58,7 @@ NextConditionPage:
                             x = PgCtr
                             GoTo NxtCond
                          Else
-                            mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 60))
+                            mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 60))
                             GoTo NextClaim
                          End If
                  End Select
@@ -74,7 +74,7 @@ NxtCond:
 NextDraft:
             DoEvents
         Else
-            mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 70))
+            mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 70))
             GoTo NextClaim
         End If
         TOD_Update = True
@@ -84,9 +84,9 @@ NextClaim: 'Next row data
     End With
 End Function
 
-Function CheckTOD(mw As Worksheet, rw As Long) As Boolean
+Function CheckTOD(mw As Worksheet, rW As Long) As Boolean
     CheckTOD = True
-    myTOD = mw.Range(s1col_tod & rw).Text
+    myTOD = mw.Range(s1col_tod & rW).Text
     If IsNumeric(myTOD) = False Then CheckTOD = False
     If Len(myTOD) > 2 Then CheckTOD = False
 End Function

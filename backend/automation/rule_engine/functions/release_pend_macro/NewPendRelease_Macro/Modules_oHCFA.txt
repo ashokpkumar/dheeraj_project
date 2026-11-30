@@ -1,12 +1,12 @@
-Public Function HCFA_Data_Entry(ByVal mw As Worksheet, rw As Long) As Integer
+Public Function HCFA_Data_Entry(ByVal mw As Worksheet, rW As Long) As Integer
     Dim o As Integer, p As Integer, q As Integer, EditMsg As String, EMsgs As String, s As Integer, rtnMsg, l As Integer, Inel700Dict As New Dictionary, currentMod As String, j As Integer, CalcDbl As Double
     Dim OldTime As Integer, AddTime As Integer, chg As Double, cpt As String, allowAmt As Double, inelLine As Integer, ineltoRemoveDict As New Dictionary, i As Integer, x As Integer, y As Integer
     HCFA_Data_Entry = 1
     With objSess.Screen
 CPS450_Screen:
-        If Len(Trim(mw.Range(s1col_newPos & rw))) > 0 Then .Putstring Trim(mw.Range(s1col_newPos & rw)), 2, 6: Do While .OIA.Xstatus <> 0: DoEvents: Loop   'New POS value
+        If Len(Trim(mw.Range(s1col_newPos & rW))) > 0 Then .Putstring Trim(mw.Range(s1col_newPos & rW)), 2, 6: Do While .OIA.Xstatus <> 0: DoEvents: Loop   'New POS value
         If mw.Range(s1cell_aplyUC) = "Y" Then .Putstring "X", 29, 69: Do While .OIA.Xstatus <> 0: DoEvents: Loop  'UC Field
-        If Len(Trim(mw.Range(s1col_newOvAj & rw))) > 0 Then .Putstring Trim(mw.Range(s1col_newOvAj & rw)), 26, 37: Do While .OIA.Xstatus <> 0: DoEvents: Loop   'New OV/AJ value
+        If Len(Trim(mw.Range(s1col_newOvAj & rW))) > 0 Then .Putstring Trim(mw.Range(s1col_newOvAj & rW)), 26, 37: Do While .OIA.Xstatus <> 0: DoEvents: Loop   'New OV/AJ value
         For o = 20 To 23 'Other Insurance Section
             If Len(Trim(.GetString(o, 12, 17))) > 0 Then 'modified 11.01.2022
                 If mw.Range(s1cell_remOiEligAmt) = "Y" Then  'Remove OI ELIG/AMT
@@ -25,7 +25,7 @@ CPS450_Screen:
                 If mw.Range(slcell_FaieAdjInel) = "Y" Then 'ADDED 2025.08.26
                     If Trim(.GetString(p + q, 14, 3)) = "908" Then
                         PlaceValue Trim(.GetString(p + q, 2, 12)), p + q, 18 'INEL AMT 2
-                        PlaceValue Format(mw.Range(Trim(slcol_FaieInelCd & rw)), "000"), p + q, 30 'INEL CD 2
+                        PlaceValue Format(mw.Range(Trim(slcol_FaieInelCd & rW)), "000"), p + q, 30 'INEL CD 2
                         RemoveValue p + q, 2 'INEL AMT 1
                     End If
                 End If
@@ -41,11 +41,11 @@ CPS450_Screen:
                     RemoveValue p + l, 31: RemoveValue p + l, 36 'ADDED 2025.02.10
                 End If
                 If mw.Range(s1cell_inelSwitch) = "Y" Then 'ADDED 2024.01.04
-                    If Trim(.GetString(14, 14, 3)) = "908" Then PlaceValue Trim(mw.Range(s1col_inelSwitch & rw)), 14, 14
+                    If Trim(.GetString(14, 14, 3)) = "908" Then PlaceValue Trim(mw.Range(s1col_inelSwitch & rW)), 14, 14
                 End If
                 If mw.Range(s1cell_bondClnic) = "Y" Then 'ADDED 04.11.2023 BOND CLINIC
                     AmtCeiling_Applied = False: AmtCeiling = 10 'ADDED 2023.09.14
-                    Apply_BondClinic rw, p
+                    Apply_BondClinic rW, p
                 End If
                 If mw.Range(slcell_flipMod) = "Y" Then SWITCH_MOD p, q, mw
                 Select Case mw.Range(s1cell_apply001)
@@ -80,12 +80,12 @@ CPS450_Screen:
                         End If '---
                 End Select
                 If mw.Range(s1cell_2ndInel_001) = "Y" Then  'ADDED 2026.03.25 'ADJUSTED 2026.04.10
-                    Select Case mw.Range(s1col_newInelCd & rw) 'ADDED 2026.04.10
+                    Select Case mw.Range(s1col_newInelCd & rW) 'ADDED 2026.04.10
                         Case ""
                         Case "001": PlaceValue "001", p + q, 30 'Inel Code 2
                         Case Else
                             PlaceValue "0.00", p + q, 18 'Inel AMT 2
-                            PlaceValue mw.Range(s1col_newInelCd & rw), p + q, 30 'Inel Code 2
+                            PlaceValue mw.Range(s1col_newInelCd & rW), p + q, 30 'Inel Code 2
                     End Select
                 End If
                 Select Case mw.Range(s1cell_removeInelAmtInelCd) 'Remove Inel/Cd
@@ -127,8 +127,8 @@ CPS450_Screen:
                         End If
                     Case "SPECIFIC" 'Added 04.11.2023 Delete InelCode Specific HCFA
                         ineltoRemoveDict.RemoveAll
-                        For i = 0 To UBound(Split(mw.Range(s1col_remvSpcfcInel & rw), ";"))
-                            ineltoRemoveDict.Add Trim(Split(mw.Range(s1col_remvSpcfcInel & rw), ";")(i)), i
+                        For i = 0 To UBound(Split(mw.Range(s1col_remvSpcfcInel & rW), ";"))
+                            ineltoRemoveDict.Add Trim(Split(mw.Range(s1col_remvSpcfcInel & rW), ";")(i)), i
                         Next i
                         For y = 14 To 30 Step 16
                             For x = 14 To 17
@@ -144,7 +144,7 @@ CPS450_Screen:
                         If Not DnlInelCdExceptions.Exists(Trim(.GetString(p + q, 14, 3))) Then 'ADDED 2023.09.22
                             If mw.Range(s1cell_DisAftDnl) = "Y" Then 'ADDED 2024.04.03 ***
                                 If Len(Trim(.GetString(p + q, 18, 11))) > 0 Then
-                                    mw.Range(s1col_statEdit & rw) = "APPLY DISCOUNT AFTER DENIAL:INELCD2 PRESENT."
+                                    mw.Range(s1col_statEdit & rW) = "APPLY DISCOUNT AFTER DENIAL:INELCD2 PRESENT."
                                     HCFA_Data_Entry = 0: Exit Function
                                 Else
                                     If ApplyDiscAfterDnl.Exists(Trim(.GetString(p + q, 14, 3))) Then
@@ -227,18 +227,18 @@ CPS450_Screen:
                 If Trim(mw.Range(s1cell_remCodeSet)) = "Y" Then RemoveValue p, 39 'CS 'Added 2024.01.17
                 If mw.Range(s1cell_chngeDxCd) = "Y" Then  '07/19/2021 - Change DxCodes
                     RemoveValue p + 1, 70 'DxCode
-                    PlaceValue Trim(mw.Range(s1col_dxCd & rw)), p + 1, 70
+                    PlaceValue Trim(mw.Range(s1col_dxCd & rW)), p + 1, 70
                 End If
                 If mw.Range(s1cell_aplyBnQty) = "Y" Then '07/19/2021 - BNCD and BN$QTY
                     'If Len(Trim(.GetString(p + q, 2, 11))) > 0 Then 'REMOVED LOGIC 2025.02.25
                         RemoveValue (p + q) + 6, 31: Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                        PlaceValue Trim(mw.Range(s1col_bnCode & rw)), (p + q) + 6, 31  'BN
+                        PlaceValue Trim(mw.Range(s1col_bnCode & rW)), (p + q) + 6, 31  'BN
                         RemoveValue (p + q) + 6, 36: Do While .OIA.Xstatus <> 0: DoEvents: Loop
-                        PlaceValue Trim(mw.Range(s1col_bnQty & rw)), (p + q) + 6, 36  'BN $ QTY
+                        PlaceValue Trim(mw.Range(s1col_bnQty & rW)), (p + q) + 6, 36  'BN $ QTY
                     'End If
                 End If
-                If Trim(mw.Range(s1cell_aplyTwoApCd)) = "Y" And Len(Trim(mw.Range(s1col_1stApCd & rw))) > 0 Then _
-                PlaceValue Trim(mw.Range(s1col_1stApCd & rw)), p + l, 68: Do While .OIA.Xstatus <> 0: DoEvents: Loop 'ADJUSTED 2025.08.08 Added 2023.03.23 1st AP Code HCFA
+                If Trim(mw.Range(s1cell_aplyTwoApCd)) = "Y" And Len(Trim(mw.Range(s1col_1stApCd & rW))) > 0 Then _
+                PlaceValue Trim(mw.Range(s1col_1stApCd & rW)), p + l, 68: Do While .OIA.Xstatus <> 0: DoEvents: Loop 'ADJUSTED 2025.08.08 Added 2023.03.23 1st AP Code HCFA
                 If mw.Range(s1cell_aplyModifr) = "Y" Then 'Updated 2023.02.17
                    'APCode = CStr(mw.Range("H" & rw).Text) 'removed 03.23.2023
                     Mod1 = Trim(.GetString(p, 47, 3))
@@ -252,17 +252,17 @@ CPS450_Screen:
                     Next i
                     For i = 1 To LR - 1
                         If ModCodes(i) = Mod1 Or ModCodes(i) = Mod2 Or ModCodes(i) = Mod3 Or ModCodes(i) = Mod4 Then
-                            RemoveValue p + l, 68: PlaceValue Trim(mw.Range(s1col_newApCd & rw)), p + l, 68 'ADJUSTED 2025.08.08
+                            RemoveValue p + l, 68: PlaceValue Trim(mw.Range(s1col_newApCd & rW)), p + l, 68 'ADJUSTED 2025.08.08
                             Exit For
                         End If
                     Next i
                 Else
-                    If Len(Trim(mw.Range(s1col_newApCd & rw))) > 0 And LabCodes.Exists(Trim(.GetString(p, 41, 5))) Then _
-                    PlaceValue Trim(mw.Range(s1col_newApCd & rw)), p + l, 68 'AP Code 'ADJUSTED 2025.08.08
-                    If Len(Trim(mw.Range(s1col_newApCd & rw))) > 0 And Trim(mw.Range(s1cell_aplyDx)) = "N" And Trim(mw.Range(s1cell_aplyLab)) = "N" Then _
-                    PlaceValue Trim(mw.Range(s1col_newApCd & rw)), p + l, 68 'AP Code 'ADJUSTED 2025.08.08
+                    If Len(Trim(mw.Range(s1col_newApCd & rW))) > 0 And LabCodes.Exists(Trim(.GetString(p, 41, 5))) Then _
+                    PlaceValue Trim(mw.Range(s1col_newApCd & rW)), p + l, 68 'AP Code 'ADJUSTED 2025.08.08
+                    If Len(Trim(mw.Range(s1col_newApCd & rW))) > 0 And Trim(mw.Range(s1cell_aplyDx)) = "N" And Trim(mw.Range(s1cell_aplyLab)) = "N" Then _
+                    PlaceValue Trim(mw.Range(s1col_newApCd & rW)), p + l, 68 'AP Code 'ADJUSTED 2025.08.08
                     If Trim(mw.Range(s1cell_aplyLab)) = "Y" Then If LabCodes.Exists(Trim(.GetString(p, 41, 5))) Then _
-                    If Len(Trim(mw.Range(s1col_newApCd & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_newApCd & rw)), p + l, 68
+                    If Len(Trim(mw.Range(s1col_newApCd & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_newApCd & rW)), p + l, 68
                    'Added 02/03/2021 dxcode validition referencing dxcode list
                    'Modified 03162021 to apply # as lab codes
                     If Len(Trim(.GetString(p + 1, 70, 7))) > 0 Then
@@ -271,7 +271,7 @@ CPS450_Screen:
                                'mw.Range("B" & rw) = "DIAGNOSIS NOT MATCHING."
                                'HCFA_Data_Entry = 0: Exit Function
                                 If Trim(.GetString(p, 18, 2)) = "23" Then
-                                      If Len(Trim(mw.Range(s1col_newApCd & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_newApCd & rw)), p + l, 68 ''ADJUSTED 2025.08.08 Change for Covid WV only 11/10/2021
+                                      If Len(Trim(mw.Range(s1col_newApCd & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_newApCd & rW)), p + l, 68 ''ADJUSTED 2025.08.08 Change for Covid WV only 11/10/2021
                                 End If
                             End If
                         End If
@@ -297,62 +297,62 @@ CPS450_Screen:
                 Select Case UCase(Trim(mw.Range(s1cell_newOiEligPd))) 'Added 10062021 NEW OI ELIG AND PAID AMT
                     Case "N/A"
                     Case "1ST LINE"
-                        If Len(Trim(mw.Range(s1col_newOiElig & rw))) > 0 Then
-                            RemoveValue 20, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rw)), 20, 4 'OI ELIG
+                        If Len(Trim(mw.Range(s1col_newOiElig & rW))) > 0 Then
+                            RemoveValue 20, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rW)), 20, 4 'OI ELIG
                         End If
-                        If Len(Trim(mw.Range(s1col_newOiPd & rw))) > 0 Then
-                            RemoveValue 20, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rw)), 20, 16 'OI PAID
+                        If Len(Trim(mw.Range(s1col_newOiPd & rW))) > 0 Then
+                            RemoveValue 20, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rW)), 20, 16 'OI PAID
                         End If
                     Case "2ND LINE"
-                        If Len(Trim(mw.Range(s1col_newOiElig & rw))) > 0 Then
-                            RemoveValue 21, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rw)), 21, 4 'OI ELIG
+                        If Len(Trim(mw.Range(s1col_newOiElig & rW))) > 0 Then
+                            RemoveValue 21, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rW)), 21, 4 'OI ELIG
                         End If
-                        If Len(Trim(mw.Range(s1col_newOiPd & rw))) > 0 Then
-                            RemoveValue 21, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rw)), 21, 16 'OI PAID
+                        If Len(Trim(mw.Range(s1col_newOiPd & rW))) > 0 Then
+                            RemoveValue 21, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rW)), 21, 16 'OI PAID
                         End If
                     Case "3RD LINE"
-                        If Len(Trim(mw.Range(s1col_newOiElig & rw))) > 0 Then
-                            RemoveValue 22, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rw)), 22, 4 'OI ELIG
+                        If Len(Trim(mw.Range(s1col_newOiElig & rW))) > 0 Then
+                            RemoveValue 22, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rW)), 22, 4 'OI ELIG
                         End If
-                        If Len(Trim(mw.Range(s1col_newOiPd & rw))) > 0 Then
-                            RemoveValue 22, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rw)), 22, 16 'OI PAID
+                        If Len(Trim(mw.Range(s1col_newOiPd & rW))) > 0 Then
+                            RemoveValue 22, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rW)), 22, 16 'OI PAID
                         End If
                     Case "4TH LINE"
-                        If Len(Trim(mw.Range(s1col_newOiElig & rw))) > 0 Then
-                            RemoveValue 23, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rw)), 23, 4 'OI ELIG
+                        If Len(Trim(mw.Range(s1col_newOiElig & rW))) > 0 Then
+                            RemoveValue 23, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rW)), 23, 4 'OI ELIG
                         End If
-                        If Len(Trim(mw.Range(s1col_newOiPd & rw))) > 0 Then
-                            RemoveValue 23, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rw)), 23, 16 'OI PAID
+                        If Len(Trim(mw.Range(s1col_newOiPd & rW))) > 0 Then
+                            RemoveValue 23, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rW)), 23, 16 'OI PAID
                         End If
                     Case "ALL LINES"
-                        If Len(Trim(mw.Range(s1col_newOiElig & rw))) > 0 Then
-                            RemoveValue p + l, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rw)), p + l, 4 'OI ELIG
+                        If Len(Trim(mw.Range(s1col_newOiElig & rW))) > 0 Then
+                            RemoveValue p + l, 4: PlaceValue Trim(mw.Range(s1col_newOiElig & rW)), p + l, 4 'OI ELIG
                         End If
-                        If Len(Trim(mw.Range(s1col_newOiPd & rw))) > 0 Then
-                            RemoveValue p + l, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rw)), p + l, 16 'OI PAID
+                        If Len(Trim(mw.Range(s1col_newOiPd & rW))) > 0 Then
+                            RemoveValue p + l, 16: PlaceValue Trim(mw.Range(s1col_newOiPd & rW)), p + l, 16 'OI PAID
                         End If
                 End Select
                 Select Case UCase(Trim(mw.Range(s1cell_newOiIndctr))) 'Added 10062021 NEW OI INDICATOR/TYPE
                     Case "N/A"
                     Case "1ST LINE"
-                        If Len(Trim(mw.Range(s1col_newOiInd & rw))) > 0 Then
-                            RemoveValue 20, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rw)), 20, 28
+                        If Len(Trim(mw.Range(s1col_newOiInd & rW))) > 0 Then
+                            RemoveValue 20, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rW)), 20, 28
                         End If
                     Case "2ND LINE"
-                        If Len(Trim(mw.Range(s1col_newOiInd & rw))) > 0 Then
-                            RemoveValue 21, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rw)), 21, 28
+                        If Len(Trim(mw.Range(s1col_newOiInd & rW))) > 0 Then
+                            RemoveValue 21, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rW)), 21, 28
                         End If
                     Case "3RD LINE"
-                        If Len(Trim(mw.Range(s1col_newOiInd & rw))) > 0 Then
-                            RemoveValue 22, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rw)), 22, 28
+                        If Len(Trim(mw.Range(s1col_newOiInd & rW))) > 0 Then
+                            RemoveValue 22, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rW)), 22, 28
                         End If
                     Case "4TH LINE"
-                        If Len(Trim(mw.Range(s1col_newOiInd & rw))) > 0 Then
-                            RemoveValue 23, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rw)), 23, 28
+                        If Len(Trim(mw.Range(s1col_newOiInd & rW))) > 0 Then
+                            RemoveValue 23, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rW)), 23, 28
                         End If
                     Case "ALL LINES"
-                        If Len(Trim(mw.Range(s1col_newOiInd & rw))) > 0 Then
-                            RemoveValue p + l, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rw)), p + l, 28
+                        If Len(Trim(mw.Range(s1col_newOiInd & rW))) > 0 Then
+                            RemoveValue p + l, 28: PlaceValue Trim(mw.Range(s1col_newOiInd & rW)), p + l, 28
                         End If
                 End Select
             End If: DoEvents
@@ -383,7 +383,7 @@ CPS450_Screen:
                  If PossibleHCR.Exists(Trim(.GetString(p, 41, 5))) Then
                      Select Case Trim(.GetString(p + q, 14, 3))
                          Case "947", "200", "750", "751", "800", "804"
-                             mw.Range(s1col_statEdit & rw) = "POSSIBLE HCR"
+                             mw.Range(s1col_statEdit & rW) = "POSSIBLE HCR"
                              HCFA_Data_Entry = 0: Exit Function
                      End Select
                  End If
@@ -392,8 +392,8 @@ CPS450_Screen:
                 PlaceValue mw.Range(s1cell_DA_VAL), p + q, 76
             End If
             If mw.Range(slcell_RemTU) = "Y" Then RemoveValue p, 63 'Added 2024.10.14
-            If mw.Range(s1cell_addTime) = "Y" And mw.Range(s1col_tmeUnit & rw) <> "" And mw.Range(s1col_tmeUntStat & rw) = "" Then 'Added 05.06.2022
-                AddTime = CInt(mw.Range(s1col_tmeUnit & rw).Text)
+            If mw.Range(s1cell_addTime) = "Y" And mw.Range(s1col_tmeUnit & rW) <> "" And mw.Range(s1col_tmeUntStat & rW) = "" Then 'Added 05.06.2022
+                AddTime = CInt(mw.Range(s1col_tmeUnit & rW).Text)
                 If Len(Trim(.GetString(p, 63, 5))) > 0 Then OldTime = CInt(Trim(.GetString(p, 62, 5))) Else OldTime = 0
                 NewTime = AddTime + OldTime
                 Select Case p
@@ -410,13 +410,13 @@ CPS450_Screen:
                     If mymsg = "" Then mymsg = myLine & "TIME will exceed 99, no action done." Else _
                     mymsg = mymsg & Chr(10) & myLine & "TIME will exceed 99, no action done."
                 End If
-                mw.Range(s1col_tmeUntStat & rw) = mymsg
+                mw.Range(s1col_tmeUntStat & rW) = mymsg
             End If: DoEvents: q = q - 1: l = l - 1
         Next p
         If mw.Range(s1cell_aply631Inel) = "Y" Then Apply631Inel "HCFA", "631" 'Added 05.23.2023
         If mw.Range(s1cell_aply034Inel) = "Y" Then Apply631Inel "HCFA", "034" 'Added 2025.12.09
         If mw.Range(s1cell_removePrv) = "Y" Then RemoveValue 26, 9 'Remove PRV
-        If Len(Trim(mw.Range(s1col_newPrvCd & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_newPrvCd & rw)), 26, 9 'PRV Code
+        If Len(Trim(mw.Range(s1col_newPrvCd & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_newPrvCd & rW)), 26, 9 'PRV Code
         If mw.Range(s1cell_verify) = "Y" Then  'Show confirmation
             If MsgBox("Verify if all changes applied correctly." & vbNewLine & "Do you want to continue?", vbYesNo, ThisWorkbook.Name) <> vbYes Then
                 MsgBox "Macro processing cancelled.", vbExclamation, ThisWorkbook.Name
@@ -438,9 +438,9 @@ CPS450_Screen:
                 .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             Else
                 If IsNumeric(Trim(.GetString(17, 66, 11))) Then
-                    mw.Range(s1col_statEdit & rw) = "POSSIBLE DUP"
+                    mw.Range(s1col_statEdit & rW) = "POSSIBLE DUP"
                 Else
-                    mw.Range(s1col_statEdit & rw) = Trim(.GetString(17, 58, 20))
+                    mw.Range(s1col_statEdit & rW) = Trim(.GetString(17, 58, 20))
                 End If
                 HCFA_Data_Entry = 0: Exit Function
             End If
@@ -512,7 +512,7 @@ CPS450_Screen:
             End If
            .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             If Trim(.GetString(1, 2, 11)) = "CPS450.01" Then 'ADDED 2026.02.23
-                mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 60))
+                mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 60))
                 HCFA_Data_Entry = 0: Exit Function
             End If
         End If: EMsgs = ""
@@ -524,7 +524,7 @@ Edit_BNCodes: 'Applies only for HCFA - Dollar Treshold
             Select Case Left(EditMsg, 6)
                 Case "SAD 01"
                     PlaceValue sBn, 20, 31
-                    If Len(Trim(mw.Range(s1col_bnQty & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rw)), 20, 36
+                    If Len(Trim(mw.Range(s1col_bnQty & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rW)), 20, 36
                     If mw.Range(s1cell_applyBnTHold) = "Y" Then
                         If Trim(.GetString(14, 14, 4)) = "908" Then
                             PlaceValue Trim(.GetString(5, 21, 11)) - Trim(.GetString(14, 2, 11)), 20, 36
@@ -535,7 +535,7 @@ Edit_BNCodes: 'Applies only for HCFA - Dollar Treshold
                     End If
                 Case "SAD 02"
                     PlaceValue sBn, 21, 31
-                    If Len(Trim(mw.Range(s1col_bnQty & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rw)), 21, 36
+                    If Len(Trim(mw.Range(s1col_bnQty & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rW)), 21, 36
                     If mw.Range(s1cell_applyBnTHold) = "Y" Then
                         If Trim(.GetString(15, 14, 4)) = "908" Then
                             PlaceValue Trim(.GetString(7, 21, 11)) - Trim(.GetString(15, 2, 11)), 21, 36
@@ -546,7 +546,7 @@ Edit_BNCodes: 'Applies only for HCFA - Dollar Treshold
                     End If
                 Case "SAD 03"
                     PlaceValue sBn, 22, 31
-                    If Len(Trim(mw.Range(s1col_bnQty & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rw)), 22, 36
+                    If Len(Trim(mw.Range(s1col_bnQty & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rW)), 22, 36
                     If mw.Range(s1cell_applyBnTHold) = "Y" Then
                         If Trim(.GetString(16, 14, 4)) = "908" Then
                             PlaceValue Trim(.GetString(9, 21, 11)) - Trim(.GetString(16, 2, 11)), 22, 36
@@ -557,7 +557,7 @@ Edit_BNCodes: 'Applies only for HCFA - Dollar Treshold
                     End If
                 Case "SAD 04"
                     PlaceValue sBn, 23, 31
-                    If Len(Trim(mw.Range(s1col_bnQty & rw))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rw)), 23, 36
+                    If Len(Trim(mw.Range(s1col_bnQty & rW))) > 0 Then PlaceValue Trim(mw.Range(s1col_bnQty & rW)), 23, 36
                     If mw.Range(s1cell_applyBnTHold) = "Y" Then
                         If Trim(.GetString(17, 14, 4)) = "908" Then
                             PlaceValue Trim(.GetString(11, 21, 11)) - Trim(.GetString(17, 2, 11)), 23, 36
@@ -569,7 +569,7 @@ Edit_BNCodes: 'Applies only for HCFA - Dollar Treshold
             End Select
            .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
             If EditMsg = Trim(.GetString(31, 2, 78)) Then 'ADDED 2025.01.28
-                mw.Range(s1col_statEdit & rw) = EditMsg
+                mw.Range(s1col_statEdit & rW) = EditMsg
                 HCFA_Data_Entry = 0: Exit Function
             Else
                 EMsgs = EMsgs & " " & Trim(.GetString(32, 2, 78))
@@ -595,7 +595,7 @@ ApplyDxException:
         EditMsg = Trim(.GetString(31, 2, 78))
         If InStr(1, EditMsg, "1235-INVALID POS/TOS") Or InStr(1, EditMsg, "1256-OLD") Or InStr(1, EditMsg, "SAD 02   100") Or InStr(1, EditMsg, "SAD") Then
 'RetryHCFAEdits_for_POSTOS:
-            HCFA_TOS_Entry mw.Range(s1col_newTos & rw), EditMsg, rw, mw
+            HCFA_TOS_Entry mw.Range(s1col_newTos & rW), EditMsg, rW, mw
         End If
         EditMsg = Trim(.GetString(31, 2, 78))
         If InStr(1, EditMsg, "SURP BILL") Or InStr(1, EditMsg, "SURPRISE BILL ") Then 'ADDED 2025.05.07
@@ -609,12 +609,12 @@ ApplyDxException:
 CPS506_Screen:
         If Trim(.GetString(1, 2, 11)) = "CPS506.01" Then
             If Trim(.GetString(7, 8, 1)) = "1" And mw.Range(s1cell_payee) = "0" Then 'ADDED 2024.05.10
-                mw.Range(s1col_statEdit & rw) = "CHANGE PAYEE TO 1"
+                mw.Range(s1col_statEdit & rW) = "CHANGE PAYEE TO 1"
                 HCFA_Data_Entry = 0: Exit Function
             End If
             '=========added 04.11.2023========
             If mw.Range(s1cell_updtOcFor700) = "Y" Then   'added 10.27.2022 'Inel700 'added 11.01.2022
-                Set Inel700Dict = CollectInel700(mw, rw)
+                Set Inel700Dict = CollectInel700(mw, rW)
                 PlaceValue IIf(Inel700Dict.Exists(1), "00010", Trim(.GetString(5, 33, 5))), 5, 33
                 PlaceValue IIf(Inel700Dict.Exists(2), "00010", Trim(.GetString(7, 33, 5))), 7, 33
                 PlaceValue IIf(Inel700Dict.Exists(3), "00010", Trim(.GetString(9, 33, 5))), 9, 33
@@ -628,9 +628,9 @@ CPS506_Screen:
                         .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                     Else
                         If IsNumeric(Trim(.GetString(17, 66, 11))) Then
-                            mw.Range(s1col_statEdit & rw) = "POSSIBLE DUP"
+                            mw.Range(s1col_statEdit & rW) = "POSSIBLE DUP"
                         Else
-                            mw.Range(s1col_statEdit & rw) = Trim(.GetString(17, 58, 20))
+                            mw.Range(s1col_statEdit & rW) = Trim(.GetString(17, 58, 20))
                         End If
                         HCFA_Data_Entry = 0: Exit Function
                     End If
@@ -640,9 +640,9 @@ CPS506_Screen:
             If mw.Range(s1cell_vldteAmtPd) = "Y" Then  'Added 11/16/20
                 If Is_It_Fully_Paid(rtnMsg, "InelCodes") <> True Then
                     If Len(rtnMsg) <> 0 Then
-                        mw.Range(s1col_statEdit & rw) = rtnMsg
+                        mw.Range(s1col_statEdit & rW) = rtnMsg
                     Else
-                        mw.Range(s1col_statEdit & rw) = "NOT PROCESSED. NOT 100% FULLY PD."
+                        mw.Range(s1col_statEdit & rW) = "NOT PROCESSED. NOT 100% FULLY PD."
                     End If
                     HCFA_Data_Entry = 0: Exit Function
                 End If
@@ -650,29 +650,29 @@ CPS506_Screen:
             If mw.Range(s1cell_vldteAmtPdByCpt) = "Y" Then 'ADDED 2026.03.31
                 If Is_It_Fully_Paid(rtnMsg, "CPTCodes") <> True Then
                     If Len(rtnMsg) <> 0 Then
-                        mw.Range(s1col_statEdit & rw) = rtnMsg
+                        mw.Range(s1col_statEdit & rW) = rtnMsg
                     Else
-                        mw.Range(s1col_statEdit & rw) = "NOT PROCESSED. NOT 100% FULLY PD."
+                        mw.Range(s1col_statEdit & rW) = "NOT PROCESSED. NOT 100% FULLY PD."
                     End If
                     HCFA_Data_Entry = 0: Exit Function
                 End If
             End If
             If mw.Range(s1cell_858AmtInq) = "Y" Then 'Added 04.11.2023
-               mw.Range(s1col_858amt & rw) = "'" & Format(IIf(Len(Trim(mw.Range(s1col_858amt & rw))) > 0, CDbl(mw.Range(s1col_858amt & rw)) + CDbl(Total_Amt_858), Total_Amt_858), "#.00") 'Total_Amt_858
+               mw.Range(s1col_858amt & rW) = "'" & Format(IIf(Len(Trim(mw.Range(s1col_858amt & rW))) > 0, CDbl(mw.Range(s1col_858amt & rW)) + CDbl(Total_Amt_858), Total_Amt_858), "#.00") 'Total_Amt_858
                HCFA_Data_Entry = 1: Exit Function
             End If
-            If mw.Range(s1cell_aplyTwoApCd) = "Y" And Len(Trim(mw.Range(s1col_2ndApCd & rw))) > 0 Then HCFA_APCode_Entry mw, rw 'Added 03.23.2023 Enter 2nd AP Codes HCFA
-            If mw.Range(s1cell_updtHic) = "Y" And Len(Trim(mw.Range(s1col_seqNo & rw))) > 0 And _
-            Len(Trim(mw.Range(s1col_newPlanId & rw))) > 0 And Len(Trim(mw.Range(s1col_hicStat & rw))) = 0 Then Plan_ID_UpdateByClaimNo rw 'Added 04.12.2023 update HIC HCFA
+            If mw.Range(s1cell_aplyTwoApCd) = "Y" And Len(Trim(mw.Range(s1col_2ndApCd & rW))) > 0 Then HCFA_APCode_Entry mw, rW 'Added 03.23.2023 Enter 2nd AP Codes HCFA
+            If mw.Range(s1cell_updtHic) = "Y" And Len(Trim(mw.Range(s1col_seqNo & rW))) > 0 And _
+            Len(Trim(mw.Range(s1col_newPlanId & rW))) > 0 And Len(Trim(mw.Range(s1col_hicStat & rW))) = 0 Then Plan_ID_UpdateByClaimNo rW 'Added 04.12.2023 update HIC HCFA
             If mw.Range(s1cell_aply631Inel) = "Y" Then ByPassDuplicate "HCFA" 'Added 05.23.2023
             If mw.Range(s1cell_aply034Inel) = "Y" Then ByPassDuplicate "HCFA" 'Added 05.23.2023
             If mw.Range(s1cell_ChkInel) = "Y" Then 'Added 2024.02.21
-                If CHECK_INEL_CODE(rw) <> False Then
+                If CHECK_INEL_CODE(rW) <> False Then
                     HCFA_Data_Entry = 0: Exit Function
                 End If
             End If
 DataEntry_506:
-            Data_Entry_In_Cps506 mw, rw
+            Data_Entry_In_Cps506 mw, rW
             If mw.Range(s1cell_verify) = "Y" Then  'Show confirmation
                 If MsgBox("Verify if all changes applied correctly." & vbNewLine & "Do you want to continue?", vbYesNo, ThisWorkbook.Name) <> vbYes Then
                     MsgBox "Macro processing cancelled.", vbExclamation, ThisWorkbook.Name
@@ -707,28 +707,28 @@ DataEntry_506:
                 Next i
                .SendKeys "<ENTER>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
                 If Trim(.GetString(1, 2, 11)) = "CPS506.01" Then 'ADDED 2026.02.23
-                    mw.Range(s1col_statEdit & rw) = Trim(.GetString(31, 2, 60))
+                    mw.Range(s1col_statEdit & rW) = Trim(.GetString(31, 2, 60))
                     HCFA_Data_Entry = 0: Exit Function
                 End If
                 GoTo DataEntry_506
             End If
             If Trim(.GetString(1, 74, 3)) = "115" Then
                 If InStr(1, EditMsg, "ROLLBACK!") > 0 Then 'ADDED 2026.08.10
-                    mw.Range(s1col_statEdit & rw) = Trim(.GetString(2, 2, 48)) & " | " & EditMsg
+                    mw.Range(s1col_statEdit & rW) = Trim(.GetString(2, 2, 48)) & " | " & EditMsg
                 Else
-                    mw.Range(s1col_statEdit & rw) = EditMsg
+                    mw.Range(s1col_statEdit & rW) = EditMsg
                 End If
                  HCFA_Data_Entry = 0: Exit Function
             End If
             If .GetString(1, 74, 3) = "112" Then
                Do While .OIA.Xstatus <> 0: DoEvents: Loop
-               mw.Range(s1col_statEdit & rw) = Trim(mw.Range(s1col_statEdit & rw) & " Released.")
+               mw.Range(s1col_statEdit & rW) = Trim(mw.Range(s1col_statEdit & rW) & " Released.")
             Else
-               mw.Range(s1col_statEdit & rw) = Trim(mw.Range(s1col_statEdit & rw) & " Not Released.")
+               mw.Range(s1col_statEdit & rW) = Trim(mw.Range(s1col_statEdit & rW) & " Not Released.")
                Do While .OIA.Xstatus <> 0: DoEvents: Loop
-               mw.Range(s1col_statEdit & rw) = Replace(Trim(.GetString(31, 12, 60)), "  ", " ")
+               mw.Range(s1col_statEdit & rW) = Replace(Trim(.GetString(31, 12, 60)), "  ", " ")
                Do While .OIA.Xstatus <> 0: DoEvents: Loop
-               If .GetString(1, 74, 3) = "114" Then mw.Range(s1col_statEdit & rw) = Trim(mw.Range(s1col_statEdit & rw) & " Duplicate Claim")
+               If .GetString(1, 74, 3) = "114" Then mw.Range(s1col_statEdit & rW) = Trim(mw.Range(s1col_statEdit & rW) & " Duplicate Claim")
                HCFA_Data_Entry = 0: Exit Function
             End If
         Else
@@ -738,13 +738,13 @@ DataEntry_506:
                 GoTo CPS506_Screen
             End If
 JustExit:
-            mw.Range(s1col_statEdit & rw) = EditMsg & " " & EMsgs
+            mw.Range(s1col_statEdit & rW) = EditMsg & " " & EMsgs
             HCFA_Data_Entry = 0
         End If
     End With
 End Function
 
-Public Function HCFA_TOS_Entry(ByVal newTos As String, ByVal Edit As String, rw As Long, mw As Worksheet)
+Public Function HCFA_TOS_Entry(ByVal newTos As String, ByVal Edit As String, rW As Long, mw As Worksheet)
     With objSess.Screen
         Select Case Mid(Edit, 6, 1)
              Case "1"
@@ -768,17 +768,17 @@ Public Function HCFA_TOS_Entry(ByVal newTos As String, ByVal Edit As String, rw 
                 If (Trim(.GetString(7, 22, 10)) = ".00" Or Trim(.GetString(7, 22, 10)) = ".01") And Len(Trim(.GetString(7, 22, 10))) > 1 Then PlaceValue CStr(newTos), 7, 18
                 If (Trim(.GetString(9, 22, 10)) = ".00" Or Trim(.GetString(9, 22, 10)) = ".01") And Len(Trim(.GetString(9, 22, 10))) > 1 Then PlaceValue CStr(newTos), 9, 18
         End Select
-        If Len(Trim(.GetString(14, 14, 3))) > 0 And Trim(.GetString(14, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rw)) Then
-            RemoveValue 14, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rw)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rw)), 14, 14
+        If Len(Trim(.GetString(14, 14, 3))) > 0 And Trim(.GetString(14, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rW)) Then
+            RemoveValue 14, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rW)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rW)), 14, 14
         End If
-        If Len(Trim(.GetString(15, 14, 3))) > 0 And Trim(.GetString(15, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rw)) Then
-            RemoveValue 15, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rw)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rw)), 15, 14
+        If Len(Trim(.GetString(15, 14, 3))) > 0 And Trim(.GetString(15, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rW)) Then
+            RemoveValue 15, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rW)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rW)), 15, 14
         End If
-        If Len(Trim(.GetString(16, 14, 3))) > 0 And Trim(.GetString(16, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rw)) Then
-            RemoveValue 16, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rw)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rw)), 16, 14
+        If Len(Trim(.GetString(16, 14, 3))) > 0 And Trim(.GetString(16, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rW)) Then
+            RemoveValue 16, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rW)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rW)), 16, 14
         End If
-        If Len(Trim(.GetString(17, 14, 3))) > 0 And Trim(.GetString(17, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rw)) Then
-            RemoveValue 17, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rw)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rw)), 17, 14
+        If Len(Trim(.GetString(17, 14, 3))) > 0 And Trim(.GetString(17, 14, 3)) = Trim(mw.Range(s1col_oldInelCd & rW)) Then
+            RemoveValue 17, 14: If Len(Trim(Trim(mw.Range(s1col_newInelCd & rW)))) > 0 Then PlaceValue Trim(mw.Range(s1col_newInelCd & rW)), 17, 14
         End If
         PlaceValue "x", 29, 69
        .SendKeys "<Enter>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
@@ -786,14 +786,14 @@ Public Function HCFA_TOS_Entry(ByVal newTos As String, ByVal Edit As String, rw 
 End Function
 
 Private Function SWITCH_MOD(ByVal p As Integer, ByVal q As Integer, ByRef mw As Worksheet) 'ADDED 2025.03.05
-    Dim i As Integer, m As String, bln As Boolean, dsAmt As String, LnNo As String
+    Dim i As Integer, m As String, BLN As Boolean, dsAmt As String, LnNo As String
     With objSess.Screen
-        bln = False
+        BLN = False
         m = Trim(.GetString(p, 47, 3)) 'MOD 1
         For i = 47 To 59 Step 4
             Select Case Trim(.GetString(p, i, 3))
                 Case "P3", "P4", "P5"
-                    bln = True
+                    BLN = True
                     PlaceValue Trim(.GetString(p, i, 3)), p, 47
                     PlaceValue m, p, i
                     If mw.Range(slcell_ApplyDiscAftFlip) = "Y" Then
@@ -814,7 +814,7 @@ Private Function SWITCH_MOD(ByVal p As Integer, ByVal q As Integer, ByRef mw As 
                     Exit For
             End Select
         Next i
-        If bln = True Then
+        If BLN = True Then
         End If
     End With
 End Function
