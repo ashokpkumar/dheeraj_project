@@ -183,7 +183,7 @@ def hcfa_data_entry(screen, row: dict, settings: dict, codes: dict, status_parts
                         return 0
                     if inel_cd1 in disc_after:
                         inel_code = settings.get("inel_code", "")
-                        if inel_code and dny_by_cpt:
+                        if inel_code:  # VBA 2026.03.25: if inel code set, act only when CPT is in DnyByCPT
                             cpt = (screen_obj.GetString(p, 41, 5) or "").strip()
                             if cpt in dny_by_cpt:
                                 inel1_amt_str = (screen_obj.GetString(p + q, 2, 11) or "").strip()
@@ -418,9 +418,11 @@ def hcfa_data_entry(screen, row: dict, settings: dict, codes: dict, status_parts
             return 0
 
     # BN code edits
-    edit_msg, e_msgs = _handle_bn_edits_hcfa(screen_obj, row, settings, edit_msg)
-    if edit_msg and "FOR BN" not in edit_msg:
-        pass  # continue
+    edit_msg, e_msgs, bn_abort = _handle_bn_edits_hcfa(screen_obj, row, settings, edit_msg)
+    if bn_abort:
+        # VBA: 'MANUAL BN AMT NEEDS TO BE ENTERED.' (JustExit) / same edit repeated (ADDED 2025.01.28)
+        status_parts.append(f"{edit_msg} {e_msgs.strip()}".strip())
+        return 0
 
     # DX exception
     if settings.get("aply_dx_excptn", "N") == "Y":
@@ -635,6 +637,8 @@ def _apply_new_oi_indicator(screen, row, p, l, setting):
 
 
 def _handle_bn_edits_hcfa(screen, row, settings, edit_msg):
+    """Returns (edit_msg, e_msgs, abort). abort is True when the VBA would write the
+    status and exit (manual BN amount needed, or the same edit message came back)."""
     e_msgs = ""
     while "FOR BN" in (edit_msg or ""):
         e_msgs += " " + edit_msg
@@ -653,15 +657,14 @@ def _handle_bn_edits_hcfa(screen, row, settings, edit_msg):
                     calc = float((screen.GetString(svc_line, 21, 11) or "0").strip()) - float((screen.GetString(inel_row, 2, 11) or "0").strip())
                     place_value(screen, f"{calc:.2f}", line_row, 36)
                 else:
-                    edit_msg = "MANUAL BN AMT NEEDS TO BE ENTERED."
-                    return edit_msg, e_msgs
+                    return "MANUAL BN AMT NEEDS TO BE ENTERED.", e_msgs, True
         send_enter(screen)
         prev = edit_msg
         edit_msg = (screen.GetString(31, 2, 78) or "").strip()
         if edit_msg == prev:
-            return edit_msg, e_msgs
+            return edit_msg, "", True
         e_msgs += " " + (screen.GetString(32, 2, 78) or "").strip()
-    return edit_msg, e_msgs
+    return edit_msg, e_msgs, False
 
 
 def _apply_dx_exception_hcfa(screen, edit_msg):

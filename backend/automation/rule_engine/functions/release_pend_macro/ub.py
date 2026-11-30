@@ -244,7 +244,7 @@ def ub_data_entry(screen, row: dict, settings: dict, codes: dict, status_parts: 
                         return 0
                     if inel_cd1 in disc_after:
                         inel_code = settings.get("inel_code", "")
-                        if inel_code and dny_by_cpt:
+                        if inel_code:  # VBA 2026.03.25: if inel code set, act only when CPT is in DnyByCPT
                             cpt = (screen.GetString(p, 8, 5) or "").strip()
                             if cpt in dny_by_cpt:
                                 inel1_str = (screen.GetString(p + 6, 2, 11) or "").strip()
@@ -397,6 +397,110 @@ def ub_data_entry(screen, row: dict, settings: dict, codes: dict, status_parts: 
             screen.MoveTo(s + 6, 48); wait_ready(screen); screen.SendKeys("<EraseEOF>"); wait_ready(screen)
             screen.PutString(str(row.get("BN_QTY", "") or "").strip(), s + 6, 48); wait_ready(screen)
 
+    for _ in range(5):  # RE_CHECK_EDITS retry guard
+        _res = _ub_edit_pass(screen, row, settings, status_parts)
+        if _res == "RECHECK":
+            continue
+        if _res is not None:
+            return _res
+        break
+
+    # CPS506 screen
+    if get_screen_id(screen) != "CPS506.01":
+        if "SAF" in (screen.GetString(31, 12, 65) or ""):
+            screen.PutString("SAF", 5, 31); wait_ready(screen)
+            send_enter(screen)
+        msg = (screen.GetString(31, 2, 75) or "").strip()
+        status_parts.append(f"NOT PROCESSED. {msg}")
+        return 0
+
+    # Payee check
+    if (screen.GetString(7, 8, 1) or "").strip() == "1" and str(settings.get("payee", "0")) == "0":
+        status_parts.append("CHANGE PAYEE TO 1")
+        return 0
+
+    # Validate Amt Pd
+    if settings.get("vld_amt_pd", "N") == "Y":
+        paid, msg = is_fully_paid(screen, "InelCodes", rej_inel, cpt_full_pd)
+        if not paid:
+            status_parts.append(msg or "NOT PROCESSED. NOT 100% FULLY PD.")
+            return 0
+    if settings.get("vld_amt_pd_by_cpt", "N") == "Y":
+        paid, msg = is_fully_paid(screen, "CPTCodes", rej_inel, cpt_full_pd)
+        if not paid:
+            status_parts.append(msg or "NOT PROCESSED. NOT 100% FULLY PD.")
+            return 0
+
+    if settings.get("amt_858_inq", "N") == "Y":
+        existing = str(row.get("AMT_858_TOTAL", "") or "").strip()
+        existing_val = float(existing) if existing else 0.0
+        row["AMT_858_TOTAL"] = f"{existing_val + float(total_amt_858(screen)):.2f}"
+        return 1
+
+    if settings.get("aply_two_ap_cd", "N") == "Y" and str(row.get("AP_CD_2ND", "") or "").strip():
+        _ub_ap_code_entry(screen, row)
+
+    if settings.get("updt_hic", "N") == "Y":
+        if str(row.get("SEQ_NO", "") or "").strip() and str(row.get("NEW_PLAN_ID", "") or "").strip():
+            if not str(row.get("HIC_STATUS", "") or "").strip():
+                row["HIC_STATUS"] = plan_id_update(screen, row)
+
+    if settings.get("aply_631_inel", "N") == "Y":
+        bypass_duplicate(screen, "UB", settings)
+    if settings.get("aply_034_inel", "N") == "Y":
+        bypass_duplicate(screen, "UB", settings)
+
+    if settings.get("chk_inel", "N") == "Y":
+        found, codes_found = check_inel_code(screen, settings.get("ck_inel", {}))
+        if found:
+            status_parts.append(f"CHECK INEL CODE:{codes_found}")
+            return 0
+
+    data_entry_in_cps506(screen, row, settings)
+    send_enter(screen)
+
+    if "SAF" in (screen.GetString(31, 12, 65) or ""):
+        screen.PutString("SAF", 5, 31); wait_ready(screen)
+        send_enter(screen)
+    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 37   PROMPT PAY - RLS TYPE R REQUIRED":
+        screen.PutString("R", 3, 39); wait_ready(screen)
+        send_enter(screen)
+    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 36   281136  DENIAL RELEASE CODE REQUIRED":
+        screen.PutString("71", 3, 13); wait_ready(screen)
+        screen.PutString("Y", 3, 39); wait_ready(screen)
+        send_enter(screen)
+    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 95   281035DUPLICATE INEL. CODES FOR SAME SERVICE":
+        send_pf(screen, 8)
+        place_value(screen, "460", 2, 37)
+        send_enter(screen)
+        for i in range(12, 16):
+            if (screen.GetString(i, 14, 3) or "").strip() == "908":
+                if not (screen.GetString(i, 2, 11) or "").strip():
+                    remove_value(screen, i, 14)
+        send_enter(screen)
+        if get_screen_id(screen) == "CPS506.01":
+            status_parts.append((screen.GetString(31, 2, 60) or "").strip())
+            return 0
+        data_entry_in_cps506(screen, row, settings)
+        send_enter(screen)
+
+    screen_code = (screen.GetString(1, 74, 3) or "").strip()
+    if screen_code == "115":
+        status_parts.append((screen.GetString(31, 2, 75) or "").strip())
+        return 0
+    if screen_code == "112":
+        status_parts.append("Released.")
+        return 1
+    else:
+        status_parts.append("Not Released. " + (screen.GetString(31, 12, 60) or "").strip().replace("  ", " "))
+        if (screen.GetString(1, 74, 3) or "").strip() == "114":
+            status_parts.append("Duplicate Claim")
+        return 0
+
+
+def _ub_edit_pass(screen, row: dict, settings: dict, status_parts: list):
+    """One pass of VBA's RE_CHECK_EDITS block. Returns 0 to abort the claim, "RECHECK"
+    to run the pass again (multiple pre-certs), or None to continue to CPS506."""
     send_enter(screen)
 
     # Edit error handling
@@ -533,102 +637,11 @@ def ub_data_entry(screen, row: dict, settings: dict, codes: dict, status_parts: 
             place_value(screen, "}", 22, 6)
             send_enter(screen)
 
-    # Multiple pre-certs
+    # Multiple pre-certs (VBA 2026.03.17: GoTo RE_CHECK_EDITS -> re-run the whole edit pass)
     if "MULTIPLE PRE-CERTS FOUND" in (screen.GetString(31, 2, 78) or ""):
         place_value(screen, str(row.get("PRE_CERT_NO", "") or "").strip(), 2, 12)
-        send_enter(screen)
-
-    # CPS506 screen
-    if get_screen_id(screen) != "CPS506.01":
-        if "SAF" in (screen.GetString(31, 12, 65) or ""):
-            screen.PutString("SAF", 5, 31); wait_ready(screen)
-            send_enter(screen)
-        msg = (screen.GetString(31, 2, 75) or "").strip()
-        status_parts.append(f"NOT PROCESSED. {msg}")
-        return 0
-
-    # Payee check
-    if (screen.GetString(7, 8, 1) or "").strip() == "1" and str(settings.get("payee", "0")) == "0":
-        status_parts.append("CHANGE PAYEE TO 1")
-        return 0
-
-    # Validate Amt Pd
-    if settings.get("vld_amt_pd", "N") == "Y":
-        paid, msg = is_fully_paid(screen, "InelCodes", rej_inel, cpt_full_pd)
-        if not paid:
-            status_parts.append(msg or "NOT PROCESSED. NOT 100% FULLY PD.")
-            return 0
-    if settings.get("vld_amt_pd_by_cpt", "N") == "Y":
-        paid, msg = is_fully_paid(screen, "CPTCodes", rej_inel, cpt_full_pd)
-        if not paid:
-            status_parts.append(msg or "NOT PROCESSED. NOT 100% FULLY PD.")
-            return 0
-
-    if settings.get("amt_858_inq", "N") == "Y":
-        existing = str(row.get("AMT_858_TOTAL", "") or "").strip()
-        existing_val = float(existing) if existing else 0.0
-        row["AMT_858_TOTAL"] = f"{existing_val + float(total_amt_858(screen)):.2f}"
-        return 1
-
-    if settings.get("aply_two_ap_cd", "N") == "Y" and str(row.get("AP_CD_2ND", "") or "").strip():
-        _ub_ap_code_entry(screen, row)
-
-    if settings.get("updtHic", "N") == "Y":
-        if str(row.get("SEQ_NO", "") or "").strip() and str(row.get("NEW_PLAN_ID", "") or "").strip():
-            if not str(row.get("HIC_STATUS", "") or "").strip():
-                row["HIC_STATUS"] = plan_id_update(screen, row)
-
-    if settings.get("aply_631_inel", "N") == "Y":
-        bypass_duplicate(screen, "UB", settings)
-    if settings.get("aply_034_inel", "N") == "Y":
-        bypass_duplicate(screen, "UB", settings)
-
-    if settings.get("chk_inel", "N") == "Y":
-        found, codes_found = check_inel_code(screen, settings.get("ck_inel", {}))
-        if found:
-            status_parts.append(f"CHECK INEL CODE:{codes_found}")
-            return 0
-
-    data_entry_in_cps506(screen, row, settings)
-    send_enter(screen)
-
-    if "SAF" in (screen.GetString(31, 12, 65) or ""):
-        screen.PutString("SAF", 5, 31); wait_ready(screen)
-        send_enter(screen)
-    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 37   PROMPT PAY - RLS TYPE R REQUIRED":
-        screen.PutString("R", 3, 39); wait_ready(screen)
-        send_enter(screen)
-    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 36   281136  DENIAL RELEASE CODE REQUIRED":
-        screen.PutString("71", 3, 13); wait_ready(screen)
-        screen.PutString("Y", 3, 39); wait_ready(screen)
-        send_enter(screen)
-    if (screen.GetString(31, 12, 60) or "").strip() == "CRL 95   281035DUPLICATE INEL. CODES FOR SAME SERVICE":
-        send_pf(screen, 8)
-        place_value(screen, "460", 2, 37)
-        send_enter(screen)
-        for i in range(12, 16):
-            if (screen.GetString(i, 14, 3) or "").strip() == "908":
-                if not (screen.GetString(i, 2, 11) or "").strip():
-                    remove_value(screen, i, 14)
-        send_enter(screen)
-        if get_screen_id(screen) == "CPS506.01":
-            status_parts.append((screen.GetString(31, 2, 60) or "").strip())
-            return 0
-        data_entry_in_cps506(screen, row, settings)
-        send_enter(screen)
-
-    screen_code = (screen.GetString(1, 74, 3) or "").strip()
-    if screen_code == "115":
-        status_parts.append((screen.GetString(31, 2, 75) or "").strip())
-        return 0
-    if screen_code == "112":
-        status_parts.append("Released.")
-        return 1
-    else:
-        status_parts.append("Not Released. " + (screen.GetString(31, 12, 60) or "").strip().replace("  ", " "))
-        if (screen.GetString(1, 74, 3) or "").strip() == "114":
-            status_parts.append("Duplicate Claim")
-        return 0
+        return "RECHECK"
+    return None
 
 
 # ---------------------------------------------------------------------------
