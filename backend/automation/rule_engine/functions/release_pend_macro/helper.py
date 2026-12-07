@@ -4,9 +4,8 @@ Provides fetch (file / DB) and send-status-to-DB helpers
 that plug into the rule-engine pipeline before/after the main batch.
 """
 
-from datetime import datetime
-
 import pandas as pd
+from django.utils import timezone
 
 from rule_engine.functions.helpers import bulk_upsert_claims
 from rule_engine.models import RuleEngineProcessed
@@ -105,7 +104,7 @@ def release_pend_send_status_to_db(context=None):
     processed = RuleEngineProcessed.objects.create(
         rule_engine_id=rule_engine_id,
         rule_name=rule_name,
-        processed_at=datetime.now(),
+        processed_at=timezone.now(),
         claims_count=len(results) if results else 0,
     )
 

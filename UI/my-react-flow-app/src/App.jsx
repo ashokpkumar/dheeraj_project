@@ -16,7 +16,7 @@ import RuleNode from './components/RuleNode'
 import { API_BASE, saveGraph, loadFunctions, loadRules, loadGraph, loadFirstRuleGraph, deleteRule, executeRule, refreshFunctions } from './api/api'
 import SchedulerPage from './components/SchedulerPage'
 import ProcessingPage from './components/ProcessingPage'
-
+import { localDateKey } from './utils/dateTime'
 
 
 const nodeTypes = {
@@ -134,7 +134,7 @@ const handleCancelEdit = () => {
 }
 
   const handleExportRowCsv = async (item) => {
-    const rowDate = new Date(item.processed_at).toISOString().split('T')[0]
+    const rowDate = localDateKey(item.processed_at)
     const rule_name = item.rule_engine?.rule_name || ''
     const rowId = item.id
 

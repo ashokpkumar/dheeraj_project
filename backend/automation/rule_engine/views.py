@@ -35,7 +35,7 @@ from rule_engine.models import RuleLogic, ParamModel
 
 # backend/views.py
 import csv
-from datetime import datetime
+from datetime import datetime, timezone as datetime_timezone
 from django.http import StreamingHttpResponse, HttpResponseBadRequest
 from django.utils import timezone
 
@@ -57,6 +57,12 @@ class StandardResultsSetPagination(PageNumberPagination):
             "current_page": self.page.number,
             "results": data,
         })
+
+
+def _utc_isoformat(value):
+    if timezone.is_naive(value):
+        value = timezone.make_aware(value, datetime_timezone.utc)
+    return value.astimezone(datetime_timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 @api_view(["GET"])
@@ -93,7 +99,7 @@ def dashboard(request):
                     "id": obj.rule_engine_id,
                     "rule_name": obj.rule_name,
                 },
-                "processed_at": obj.processed_at,
+                "processed_at": _utc_isoformat(obj.processed_at),
                 "claims_count": obj.claims_count,
             }
             for obj in page
@@ -575,8 +581,8 @@ def _list_jobs(request):
             "unit":       job.unit,
             # "schedule":   _fetch_schedule(job),# human-readable
             "is_active":  job.is_active,
-            "created_at": job.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-            "updated_at": job.updated_at.strftime("%Y-%m-%d %H:%M:%S"),
+            "created_at": _utc_isoformat(job.created_at),
+            "updated_at": _utc_isoformat(job.updated_at),
             "combinations": job.combinations,
             "schedule_config": job.schedule_config,
             "job_name": job.job_name,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-
+import { formatLocalDateTime } from '../utils/dateTime'
 
 export default function ProcessingPage({
   dashboardData = [],
@@ -150,10 +150,14 @@ export default function ProcessingPage({
                   {dateDetails.map((item) => (
                     <tr key={item.id}>
                       <td style={styles.td}>
-                        {new Date(item.processed_at)
-                          .toISOString()
-                          .replace('T', ' ')
-                          .slice(0, 16)}
+                        {formatLocalDateTime(item.processed_at, {
+                          year: 'numeric',
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })}
                       </td>
                       <td style={styles.td}>
                         {item.rule_engine?.rule_name || '-'}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { API_BASE } from '../api/api'
+import { formatLocalDateTime } from '../utils/dateTime'
 
 const UNIT_OPTIONS = ['seconds', 'minutes', 'hours']
 
@@ -111,8 +112,7 @@ const flash = (msg, type = "success", duration = 3000) => {
 
     case 'once':
       if (!config.datetime) return ''
-      console.log(`Run once at ${toLocalDisplay(config.datetime)}`)
-      return `Run once at ${toLocalDisplay(config.datetime)}`
+      return `Run once at ${formatLocalDateTime(config.datetime, localDateTimeOptions)}`
 
     default:
       return ''
@@ -136,20 +136,14 @@ const resetForm = () => {
 
   setFormKey(prev => prev + 1) // 🔥 force re-render
 }
-const toLocalDisplay = (utcString) => {
-  if (!utcString) return ''
-console.log("UTC String ",utcString)
-  const date = new Date(utcString)
-
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-     hour12: false, 
-  })
+const localDateTimeOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
 }
   const handleAddJob = async () => {
     setError('')
@@ -609,7 +603,7 @@ const handleRunNow = async (job) => {
                     </span>
                   </td>
                   <td style={{ padding: '12px 16px', color: '#5d6779', fontSize: '0.82rem' }}>
-                    {toLocalDisplay(job.updated_at)}
+                    {formatLocalDateTime(job.updated_at, localDateTimeOptions)}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
