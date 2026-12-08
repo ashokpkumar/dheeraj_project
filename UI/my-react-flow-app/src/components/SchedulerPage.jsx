@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { API_BASE } from '../api/api'
-import { formatLocalDateTime } from '../utils/dateTime'
+import { formatServerDateTime } from '../utils/dateTime'
 
 const UNIT_OPTIONS = ['seconds', 'minutes', 'hours']
 
@@ -112,7 +112,7 @@ const flash = (msg, type = "success", duration = 3000) => {
 
     case 'once':
       if (!config.datetime) return ''
-      return `Run once at ${formatLocalDateTime(config.datetime, localDateTimeOptions)}`
+      return `Run once at ${formatServerDateTime(config.datetime)}`
 
     default:
       return ''
@@ -136,23 +136,9 @@ const resetForm = () => {
 
   setFormKey(prev => prev + 1) // 🔥 force re-render
 }
-const localDateTimeOptions = {
-  year: 'numeric',
-  month: 'short',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-}
   const handleAddJob = async () => {
     setError('')
     if (!formRuleName.trim()) return setError('Rule name is required')
-    const toUTCISOString = (localDateTime) => {
-              if (!localDateTime) return null
-              const date = new Date(localDateTime)
-              return date.toISOString() // converts to UTC
-            }
     const payload = {
       rule_id: formRuleName.trim(),
       is_active: formActive,
@@ -161,7 +147,7 @@ const localDateTimeOptions = {
         type: scheduleType,
         ...(scheduleType === 'daily' && { time: scheduleTime }),
         ...(scheduleType === 'weekly' && { time: scheduleTime, days: scheduleDays }),
-        ...(scheduleType === 'once'   && { datetime: toUTCISOString(scheduleDate) }),
+        ...(scheduleType === 'once'   && { datetime: scheduleDate || null }), // server local time, sent as entered
       },
     }
 
@@ -603,7 +589,7 @@ const handleRunNow = async (job) => {
                     </span>
                   </td>
                   <td style={{ padding: '12px 16px', color: '#5d6779', fontSize: '0.82rem' }}>
-                    {formatLocalDateTime(job.updated_at, localDateTimeOptions)}
+                    {formatServerDateTime(job.updated_at, { seconds: true })}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

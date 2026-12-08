@@ -17,7 +17,6 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.db.models import Sum
@@ -35,7 +34,7 @@ from rule_engine.models import RuleLogic, ParamModel
 
 # backend/views.py
 import csv
-from datetime import datetime, timezone as datetime_timezone
+from datetime import datetime
 from django.http import StreamingHttpResponse, HttpResponseBadRequest
 from django.utils import timezone
 
@@ -59,45 +58,30 @@ class StandardResultsSetPagination(PageNumberPagination):
         })
 
 
-def _utc_isoformat(value):
-    if timezone.is_naive(value):
-        value = timezone.make_aware(value, datetime_timezone.utc)
-    return value.astimezone(datetime_timezone.utc).isoformat().replace("+00:00", "Z")
+# Times are stored and shown as server local time (settings.USE_TZ = False).
+# Nothing is converted: the wall-clock value in the database is what the UI shows.
+
+def _server_time(value):
+    """Wall-clock string 'YYYY-MM-DD HH:MM:SS' exactly as stored."""
+    if value is None:
+        return None
+    return value.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _request_tz(params):
-    """Viewer's IANA time zone (?tz=America/Chicago); defaults to UTC.
-
-    Timestamps are always stored and returned in UTC. The zone is only used
-    to decide which calendar day a timestamp belongs to, so the day buckets
-    and day filters match what the UI shows in local time.
-    """
-    name = params.get("tz") or "UTC"
-    try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise ValidationError({"tz": f"Unknown time zone: {name}"})
-
-
-def _local_day_range_filter(field, start_date_str, end_date_str, tz):
-    """Filter kwargs selecting whole local days [start_date, end_date] in tz,
-    expressed as UTC instants so the database compares stored UTC values."""
+def _day_range_filter(field, start_date_str, end_date_str):
+    """Filter kwargs selecting whole days [start_date, end_date] of server time."""
     filters = {}
     start_date = parse_date(start_date_str) if start_date_str else None
     end_date = parse_date(end_date_str) if end_date_str else None
     if start_date:
-        filters[f"{field}__gte"] = datetime.combine(start_date, time.min, tzinfo=tz)
+        filters[f"{field}__gte"] = datetime.combine(start_date, time.min)
     if end_date:
-        filters[f"{field}__lt"] = datetime.combine(
-            end_date + timedelta(days=1), time.min, tzinfo=tz
-        )
+        filters[f"{field}__lt"] = datetime.combine(end_date + timedelta(days=1), time.min)
     return filters
 
 
-def _local_period_start(value, group_by, tz):
-    if timezone.is_naive(value):
-        value = timezone.make_aware(value, datetime_timezone.utc)
-    day = value.astimezone(tz).date()
+def _period_start(value, group_by):
+    day = value.replace(tzinfo=None).date()
     if group_by == "week":
         return day - timedelta(days=day.weekday())  # ISO week, Monday start
     if group_by == "month":
@@ -109,16 +93,13 @@ def _local_period_start(value, group_by, tz):
 def dashboard(request):
     params = request.query_params
     aggregate = params.get("aggregate") == "true"
-    tz = _request_tz(params)
 
     qs = RuleEngineProcessed.objects.all().order_by("-processed_at", "-id")
 
-    # -------- DATE FILTERING (local days of the viewer's time zone) --------
+    # -------- DATE FILTERING (server-time days) --------
     start_date_str = params.get("start_date")
     end_date_str = params.get("end_date")
-    qs = qs.filter(**_local_day_range_filter(
-        "processed_at", start_date_str, end_date_str, tz
-    ))
+    qs = qs.filter(**_day_range_filter("processed_at", start_date_str, end_date_str))
 
     paginator = StandardResultsSetPagination()
     paginator.page_size = 10  # Default page size
@@ -133,7 +114,7 @@ def dashboard(request):
                     "id": obj.rule_engine_id,
                     "rule_name": obj.rule_name,
                 },
-                "processed_at": _utc_isoformat(obj.processed_at),
+                "processed_at": _server_time(obj.processed_at),
                 "claims_count": obj.claims_count,
             }
             for obj in page
@@ -141,11 +122,11 @@ def dashboard(request):
         response = paginator.get_paginated_response(data)
 
         # ---------------- CLAIMS STATUS SUMMARY ----------------
-        # Same local-day window as the rows above, so the cards and the
+        # Same day window as the rows above, so the cards and the
         # day-wise total agree.
-        claims_qs = ClaimsData.objects.filter(**_local_day_range_filter(
-            "processed_date", start_date_str, end_date_str, tz
-        ))
+        claims_qs = ClaimsData.objects.filter(
+            **_day_range_filter("processed_date", start_date_str, end_date_str)
+        )
 
         total_count = claims_qs.count()
         
@@ -178,11 +159,10 @@ def dashboard(request):
                        extra={"event_name": "validation_failed", "success": False})
         raise ValidationError({"group_by": "day, week, month required"})
 
-    # Bucket in Python using the viewer's zone (DST-correct and independent
-    # of the database's time-zone support).
+    # Bucket in Python by the stored server-time date.
     totals = {}
     for processed_at, claims_count in qs.values_list("processed_at", "claims_count"):
-        key = _local_period_start(processed_at, group_by, tz)
+        key = _period_start(processed_at, group_by)
         totals[key] = totals.get(key, 0) + (claims_count or 0)
 
     rows = [
@@ -543,7 +523,7 @@ def export_claims_csv(request):
         for row in qs.order_by("processed_date").iterator(chunk_size=2000):
             yield writer.writerow([
                 row.claims_id,
-                row.processed_date.isoformat() if row.processed_date else "",
+                _server_time(row.processed_date) or "",
                 row.rule_name,
                 "TRUE" if row.manual else "FALSE",
                 row.status,
@@ -602,8 +582,8 @@ def _list_jobs(request):
             "unit":       job.unit,
             # "schedule":   _fetch_schedule(job),# human-readable
             "is_active":  job.is_active,
-            "created_at": _utc_isoformat(job.created_at),
-            "updated_at": _utc_isoformat(job.updated_at),
+            "created_at": _server_time(job.created_at),
+            "updated_at": _server_time(job.updated_at),
             "combinations": job.combinations,
             "schedule_config": job.schedule_config,
             "job_name": job.job_name,

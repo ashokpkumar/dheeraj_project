@@ -163,11 +163,15 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# All times are stored and shown as the server's local wall-clock time, with no
+# conversion. USE_TZ = False makes timezone.now() / auto_now / auto_now_add use
+# the OS clock as-is. On Windows Django cannot change the process time zone, so
+# TIME_ZONE must name the server's own zone (it is informational here).
+TIME_ZONE = os.environ.get('APP_TIME_ZONE', 'America/Chicago')
 
 USE_I18N = True
 
-USE_TZ = True
+USE_TZ = False
 
 
 # Static files (CSS, JavaScript, Images)

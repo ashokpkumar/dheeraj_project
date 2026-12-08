@@ -127,19 +127,20 @@ def _build_schedule_jobs(db_job):
     # ── ONCE ─────────────────────────────────────────────────
     elif schedule_type == "once":
 
-        date_str = config.get("date")
-        time_str = config.get("time", "00:00")
+        # Server local time, e.g. "2026-12-08T22:30" (from the UI's
+        # datetime-local input). Older jobs may have "date" + "time".
+        target_str = config.get("datetime") or (
+            f"{config.get('date')}T{config.get('time', '00:00')}"
+        )
+        target = datetime.fromisoformat(target_str.replace("Z", "")).replace(tzinfo=None)
 
         def one_time_task():
-            now = datetime.utcnow()
-            target = datetime.fromisoformat(f"{date_str}").utcnow()
-
-            if now >= target:
+            if datetime.now() >= target:
                 _make_task(db_job.rule_name)()
                 return schedule.CancelJob
 
         job = schedule.every(1).minutes.do(one_time_task)
-        jobs.append((job, "once", f"{date_str} {time_str}"))
+        jobs.append((job, "once", target.strftime("%Y-%m-%d %H:%M")))
 
     return jobs
 
