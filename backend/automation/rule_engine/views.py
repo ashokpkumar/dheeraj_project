@@ -16,8 +16,8 @@ from .serializers import RuleEngineSerializer, RuleListSerializer
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from datetime import datetime, time
-from zoneinfo import ZoneInfo
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.db.models import Sum
@@ -65,33 +65,67 @@ def _utc_isoformat(value):
     return value.astimezone(datetime_timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _request_tz(params):
+    """Viewer's IANA time zone (?tz=America/Chicago); defaults to UTC.
+
+    Timestamps are always stored and returned in UTC. The zone is only used
+    to decide which calendar day a timestamp belongs to, so the day buckets
+    and day filters match what the UI shows in local time.
+    """
+    name = params.get("tz") or "UTC"
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValidationError({"tz": f"Unknown time zone: {name}"})
+
+
+def _local_day_range_filter(field, start_date_str, end_date_str, tz):
+    """Filter kwargs selecting whole local days [start_date, end_date] in tz,
+    expressed as UTC instants so the database compares stored UTC values."""
+    filters = {}
+    start_date = parse_date(start_date_str) if start_date_str else None
+    end_date = parse_date(end_date_str) if end_date_str else None
+    if start_date:
+        filters[f"{field}__gte"] = datetime.combine(start_date, time.min, tzinfo=tz)
+    if end_date:
+        filters[f"{field}__lt"] = datetime.combine(
+            end_date + timedelta(days=1), time.min, tzinfo=tz
+        )
+    return filters
+
+
+def _local_period_start(value, group_by, tz):
+    if timezone.is_naive(value):
+        value = timezone.make_aware(value, datetime_timezone.utc)
+    day = value.astimezone(tz).date()
+    if group_by == "week":
+        return day - timedelta(days=day.weekday())  # ISO week, Monday start
+    if group_by == "month":
+        return day.replace(day=1)
+    return day
+
+
 @api_view(["GET"])
 def dashboard(request):
     params = request.query_params
     aggregate = params.get("aggregate") == "true"
+    tz = _request_tz(params)
 
     qs = RuleEngineProcessed.objects.all().order_by("-processed_at", "-id")
 
-    # -------- DATE FILTERING --------
+    # -------- DATE FILTERING (local days of the viewer's time zone) --------
     start_date_str = params.get("start_date")
     end_date_str = params.get("end_date")
-    
-    if start_date_str:
-        start_date = parse_date(start_date_str)
-        if start_date:
-            qs = qs.filter(processed_at__date__gte=start_date)
-    
-    if end_date_str:
-        end_date = parse_date(end_date_str)
-        if end_date:
-            qs = qs.filter(processed_at__date__lte=end_date)
+    qs = qs.filter(**_local_day_range_filter(
+        "processed_at", start_date_str, end_date_str, tz
+    ))
 
     paginator = StandardResultsSetPagination()
     paginator.page_size = 10  # Default page size
-    page = paginator.paginate_queryset(qs, request)
 
     # ---------------- LIST MODE ----------------
     if not aggregate:
+        page = paginator.paginate_queryset(qs, request)
         data = [
             {
                 "id": obj.id,
@@ -107,15 +141,11 @@ def dashboard(request):
         response = paginator.get_paginated_response(data)
 
         # ---------------- CLAIMS STATUS SUMMARY ----------------
-        claims_qs = ClaimsData.objects.all()
-        if start_date_str:
-            start_date = parse_date(start_date_str)
-            if start_date:
-                claims_qs = claims_qs.filter(processed_date__date__gte=start_date)
-        if end_date_str:
-            end_date = parse_date(end_date_str)
-            if end_date:
-                claims_qs = claims_qs.filter(processed_date__date__lte=end_date)
+        # Same local-day window as the rows above, so the cards and the
+        # day-wise total agree.
+        claims_qs = ClaimsData.objects.filter(**_local_day_range_filter(
+            "processed_date", start_date_str, end_date_str, tz
+        ))
 
         total_count = claims_qs.count()
         
@@ -148,28 +178,19 @@ def dashboard(request):
                        extra={"event_name": "validation_failed", "success": False})
         raise ValidationError({"group_by": "day, week, month required"})
 
-    trunc_map = {
-        "day": TruncDate("processed_at"),
-        "week": TruncWeek("processed_at"),
-        "month": TruncMonth("processed_at"),
-    }
+    # Bucket in Python using the viewer's zone (DST-correct and independent
+    # of the database's time-zone support).
+    totals = {}
+    for processed_at, claims_count in qs.values_list("processed_at", "claims_count"):
+        key = _local_period_start(processed_at, group_by, tz)
+        totals[key] = totals.get(key, 0) + (claims_count or 0)
 
-    agg_qs = (
-        qs.annotate(period_start=trunc_map[group_by])
-          .values("period_start")
-          .annotate(claims_count=Sum("claims_count"))
-          .order_by("-period_start")
-    )
-
-    page = paginator.paginate_queryset(agg_qs, request)
-
-    return paginator.get_paginated_response([
-        {
-            "period_start": row["period_start"],
-            "claims_count": row["claims_count"],
-        }
-        for row in page
-    ])
+    rows = [
+        {"period_start": key.isoformat(), "claims_count": totals[key]}
+        for key in sorted(totals, reverse=True)
+    ]
+    page = paginator.paginate_queryset(rows, request)
+    return paginator.get_paginated_response(page)
 
 
 

@@ -16,7 +16,7 @@ import RuleNode from './components/RuleNode'
 import { API_BASE, saveGraph, loadFunctions, loadRules, loadGraph, loadFirstRuleGraph, deleteRule, executeRule, refreshFunctions } from './api/api'
 import SchedulerPage from './components/SchedulerPage'
 import ProcessingPage from './components/ProcessingPage'
-import { localDateKey } from './utils/dateTime'
+import { localDateKey, browserTimeZone } from './utils/dateTime'
 
 
 const nodeTypes = {
@@ -95,6 +95,7 @@ export default function App() {
         group_by,
         page: page.toString(),
         limit: limit.toString(),
+        tz: browserTimeZone(),
       })
       const res = await fetch(`${API_BASE}/dashboard/?${params}`)
       if (!res.ok) throw new Error(`Dashboard API error: ${res.status}`)
@@ -181,6 +182,7 @@ const handleCancelEdit = () => {
         end_date: date,
         page: page.toString(),
         limit: limit.toString(),
+        tz: browserTimeZone(),
       })
       const res = await fetch(`${API_BASE}/dashboard/?${params}`)
       if (!res.ok) throw new Error(`Details API error: ${res.status}`)
