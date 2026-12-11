@@ -1,6 +1,6 @@
 @echo off
 rem One-step deploy for the Windows VM. Push to GitHub, then run this on the VM:
-rem   1. pull latest main (VM copy is reset to match GitHub exactly)
+rem   1. pull the latest BRANCH (set below) (VM copy is reset to match GitHub exactly)
 rem   2. check the prebuilt UI (dist) that came with the pull
 rem   3. create venv, install Python packages, apply migrations
 rem   4. serve backend (port 8000) and UI (port 8080) with Waitress
@@ -9,6 +9,11 @@ rem IMPORTANT: the whole script is one parenthesized block so cmd parses it full
 rem before running; this keeps it safe even if "git reset" rewrites this file.
 rem Inside a block, %VAR% is expanded at PARSE time, so a variable set inside the
 rem block reads as empty. Use !VAR! (delayed expansion) for those, and %~dp0 for paths.
+
+rem ===== SETTINGS: change the branch to deploy here, once =====
+set "BRANCH=main"
+rem ============================================================
+
 (
     setlocal EnableDelayedExpansion
 
@@ -51,27 +56,27 @@ rem block reads as empty. Use !VAR! (delayed expansion) for those, and %~dp0 for
     )
 
     echo.
-    echo [!time:~0,8!] [2/6] Pulling latest main from GitHub
+    echo [!time:~0,8!] [2/6] Pulling latest %BRANCH% from GitHub
     pushd "%~dp0"
     echo [!time:~0,8!]   remote:
     git remote -v
-    echo [!time:~0,8!]   fetching origin main
-    git fetch origin main
+    echo [!time:~0,8!]   fetching origin %BRANCH%
+    git fetch origin %BRANCH%
     if errorlevel 1 (
         echo [!time:~0,8!] ERROR: git fetch failed. Check the network and git credentials.
         pause
         exit /b 1
     )
-    echo [!time:~0,8!]   switching to main
-    git checkout -f main
+    echo [!time:~0,8!]   switching to %BRANCH%
+    git checkout -f %BRANCH%
     if errorlevel 1 (
-        echo [!time:~0,8!] ERROR: could not switch to main.
+        echo [!time:~0,8!] ERROR: could not switch to %BRANCH%.
         pause
         exit /b 1
     )
     rem Make the VM match GitHub exactly. Untracked files such as .env and .venv are kept.
-    echo [!time:~0,8!]   resetting working copy to origin/main
-    git reset --hard origin/main
+    echo [!time:~0,8!]   resetting working copy to origin/%BRANCH%
+    git reset --hard origin/%BRANCH%
     if errorlevel 1 (
         echo [!time:~0,8!] ERROR: git reset failed.
         pause
