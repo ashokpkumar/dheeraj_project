@@ -1,0 +1,106 @@
+Private Sub cmdRUN_Click()
+    Dim MacroAssetName As String, MacroStartTime As Date, MacroEndTime As Date, MacroFile As String, MacroTransaction As String
+    Dim MacroAssetId As String, MacroComments As String, tTRANS As Integer
+    Local_Folder = Environ("LocalAppData") & "\Macros\VBS"
+    AAI_ID = AAI_ASSET_INFO(Local_Folder & "\", fASSETLIST)
+    
+   'AAI LOG ATTRIBUTES
+    MacroAssetName = mASSETNAME 'OPTIONAL (ORIGINAL AAI REGISTRATION)
+    MacroFile = "" 'OPTIONAL (ORIGINAL REGISTERED MACRO FILE)
+    MacroComments = mCURRENTVR & "|" & UCase(Trim(ThisWorkbook.Name)) 'OPTIONAL (USER RENAMED FILE)
+    MacroStartTime = Now() 'REQUIRED
+    MacroAssetId = AAI_ID 'REQUIRED
+    tTRANS = 0 'REQUIRED
+   '**************************
+   'START OF AUTOMATION
+   '**************************
+    Dim SESSION_TYP As String, SESSION_ID As String, rW As Long, sW As Long, bLNR As Boolean, bLNP As Boolean
+    With MN
+        SESSION_TYP = .Range("B3"): SESSION_ID = Trim(.Range("D3"))
+        Select Case .Range("G1")
+            Case "01.CLEAR LIST"
+               .Range("A13:BD13") = "TEMP"
+               .Range("A13:BD" & .UsedRange.Rows.Count + 1).ClearContents
+               .Range("E1:E2") = 13
+                DEFAULT_SETTINGS "CLEAR"
+            Case "02.GET CLAIM DETAILS"
+                If CURRENT_SESSION(SESSION_TYP, SESSION_ID) <> True Then Exit Sub
+                SENDTHIS_KEY SESSION_TYP, "PF9"
+                For rW = .Range("E1") To .Range("E2")
+                    GET_CLAIM_DETAILS SESSION_TYP, rW
+                Next rW
+            Case "03.RELEASE-PEND CLAIM"
+                If CURRENT_SESSION(SESSION_TYP, SESSION_ID) <> True Then Exit Sub
+                SENDTHIS_KEY SESSION_TYP, "PF9": bLNR = False: bLNP = False
+                For rW = .Range("E1") To .Range("E2")
+                    If .Rows(rW & ":" & rW).Hidden <> True Then
+                        If Len(Trim(.Range(S1COL_RULE & rW))) > 0 Then
+                            sW = RTN_RULE_SETTINGS(Trim(.Range(S1COL_RULE & rW)))
+                            If sW < 1 Then
+                                .Range(S1COL_STATEDIT & rW) = "RULE NOT DEFINED": GoTo NXTCLAIM
+                            End If
+                            APPLY_RULE_SETTINGS sW, rW
+                        Else
+                            If bLNR <> True Then _
+                            If MsgBox("CCN DO NOT HAVE A RULE SETTINGS." & vbCrLf & vbCrLf & _
+                           "IT IS IMPORTANT TO VALIDATE SETTINGS BEFORE PROCEEDING." & vbCrLf & vbCrLf & _
+                           "Do you want to continue with current settings?", vbQuestion + vbYesNo, "REMINDER") <> vbYes Then _
+                            Exit Sub
+                            bLNR = True
+                        End If
+                        If bLNP <> True Then 'ADDED 2026.11.13
+                            If MN.Range(S1CELL_PAYEE) = 1 Then If MsgBox("PAYEE IS SET TO 1." & vbCrLf & vbCrLf & _
+                            "Do you want to continue?", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+                            bLNP = True
+                        End If
+                        RELEASE_PEND_CLAIM SESSION_TYP, rW
+                    End If: DoEvents
+NXTCLAIM:
+                Next rW
+        End Select
+    End With
+    '**************************
+    MacroEndTime = Now() 'REQUIRED
+    MacroTransaction = IIf(tTRANS > 0, CStr(tTRANS), "")
+    If Len(Trim(MacroAssetId)) > 0 Then
+        Call USAGE_LOG_AAI(MacroAssetName, MacroStartTime, MacroEndTime, MacroFile, MacroTransaction, _
+        MacroAssetId, MacroComments, AutomationTeam, AAIEnvironment)
+    End If
+    MsgBox "MACRO IS FINISHED", vbInformation, UCase(ThisWorkbook.Name)
+End Sub
+
+Private Sub cmdSETTINGS_Click()
+    If MsgBox("THIS WILL APPLY DEFAULT SETTING VALUES." & vbCrLf & "Do you want to continue?", vbQuestion + vbYesNo, "HELPER") <> vbYes Then Exit Sub
+    DEFAULT_SETTINGS "CLEAR"
+End Sub
+
+Private Sub Worksheet_Change(ByVal Target As Range)
+    With MN
+        Select Case Target.Address
+            Case "$B$3"
+                With .Range("D3:J3")
+                    .ClearContents
+                    .Validation.Delete
+                End With
+                If Len(Trim(.Range("B3"))) > 0 Then ALL_AVAILABLE_SESSIONS Target.Value
+        End Select
+    End With
+End Sub
+
+Private Sub Worksheet_SelectionChange(ByVal Target As Range)
+    Dim rNG As Range
+    Set rNG = RL.Range("A4:A" & RL.Cells(RL.Rows.Count, "A").End(xlUp).Row)
+    Select Case Target.Column
+        Case 3
+            If Target.Row > 12 Then
+                With MN.Range(Target.Address).Validation
+                   .Delete
+                    If Len(Trim(MN.Range("B" & Target.Row))) > 0 Then
+                        .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:=xlBetween, Formula1:="='RULE SETTINGS'!" & _
+                         rNG.Address: .IgnoreBlank = True: .InCellDropdown = True: .InputTitle = "": .ErrorTitle = ""
+                        .InputMessage = "": .ErrorMessage = "": .ShowInput = True: .ShowError = True
+                    End If
+                End With
+            End If
+    End Select
+End Sub
