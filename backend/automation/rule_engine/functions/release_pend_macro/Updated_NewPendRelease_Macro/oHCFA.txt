@@ -1,0 +1,723 @@
+Option Explicit
+
+Public Function HCFA_DATA_ENTRY(ByVal SESSION_TYP As String, rW As Long) As Integer
+    Dim o As Integer, p As Integer, q As Integer, eDITMSG As String, eMSGS As String, s As Integer, rTNMSG, l As Integer, Inel700Dict As New Dictionary, cMOD As String, j As Integer, CalcDBL As Double
+    Dim oTIME As Integer, aTIME As Integer, nTIME As Integer, cHG As Double, cPT As String, aAMT As Double, iLINE As Integer, remINEL As New Dictionary, i As Integer, x As Integer, y As Integer
+    Dim MOD1 As String, MOD2 As String, MOD3 As String, MOD4 As String, sBn As String
+    HCFA_DATA_ENTRY = 1
+SCREEN_CPS450:
+    If Len(Trim(MN.Range(S1COL_NEWPOS & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWPOS & rW), 2, 6
+    If MN.Range(S1CELL_APLYUC) = "Y" Then PLACEVALUE SESSION_TYP, "X", 29, 69
+    If Len(Trim(MN.Range(S1COL_NEWOVAJ & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOVAJ & rW), 26, 37
+    For o = 20 To 23
+        If Len(SCREEN_TEXT(SESSION_TYP, o, 12, 17)) > 0 Then
+            If MN.Range(S1CELL_REMOIELIGAMT) = "Y" Then
+                REMOVEVALUE SESSION_TYP, o, 4: REMOVEVALUE SESSION_TYP, o, 16: REMOVEVALUE SESSION_TYP, o, 28
+            End If
+        End If
+    Next o: q = 9: l = 15: eMSGS = ""
+    For p = 5 To 11 Step 2
+        If Len(SCREEN_TEXT(SESSION_TYP, p, 4, 6)) > 0 Then
+            If MN.Range(SLCELL_FAIEADJINEL) = "Y" Then
+                If SCREEN_TEXT(SESSION_TYP, p + q, 14, 3) = "908" Then
+                    PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, p + q, 2, 12), p + q, 18
+                    PLACEVALUE SESSION_TYP, Format(MN.Range(Trim(SLCOL_FAIEINELCD & rW)), "000"), p + q, 30
+                    REMOVEVALUE SESSION_TYP, p + q, 2
+                End If
+            End If
+            Select Case MN.Range(SLCELL_REMDISCAMT)
+                Case "Y"
+                    If remDISCAMT.Exists(SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)) Then
+                        If UCase(SCREEN_TEXT(SESSION_TYP, p + l, 28, 1)) = "X" Or _
+                        UCase(SCREEN_TEXT(SESSION_TYP, p + l, 28, 1)) = "A" Then REMOVEVALUE SESSION_TYP, p + q, 2
+                    End If
+                Case "Y-DONT READ OITYPE"
+                    If remDISCAMT.Exists(SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)) Then REMOVEVALUE SESSION_TYP, p + q, 2
+            End Select
+            If MN.Range(SLCELL_DELBN) = "Y" Then
+                REMOVEVALUE SESSION_TYP, p + l, 31: REMOVEVALUE SESSION_TYP, p + l, 36
+            End If
+            If MN.Range(S1CELL_INELSWITCH) = "Y" Then If SCREEN_TEXT(SESSION_TYP, 14, 14, 3) = "908" Then _
+            PLACEVALUE SESSION_TYP, MN.Range(S1COL_INELSWITCH & rW), 14, 14
+            If MN.Range(S1CELL_BONDCLNIC) = "Y" Then
+                AmtCeiling_Applied = False: AmtCeiling = 10
+                APPLY_BOND_CLINIC SESSION_TYP, p, q
+            End If
+            If MN.Range(SLCELL_FLIPMOD) = "Y" Then SWITCH_MOD SESSION_TYP, p, q
+            Select Case MN.Range(S1CELL_APPLY001)
+                Case "1 ONLY"
+                    If p + q = 14 Then 'Applies to line 1 only
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) > 0 Then PLACEVALUE SESSION_TYP, "001", p + q, 14
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 18, 11)) > 0 Then PLACEVALUE SESSION_TYP, "001", p + q, 30
+                    End If
+                Case "ALL LINES"
+                    If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) > 0 Then PLACEVALUE SESSION_TYP, "001", p + q, 14
+                    If Len(SCREEN_TEXT(SESSION_TYP, p + q, 18, 11)) > 0 Then PLACEVALUE SESSION_TYP, "001", p + q, 30
+                Case "N/A"
+                    If MN.Range(S1CELL_REMOVEINELAMTINELCD) = "N/A" Then
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) > 0 Then
+                            If SCREEN_TEXT(SESSION_TYP, p + q, 14, 3) = "001" Then
+                                eDITMSG = "001 FOUND": GoTo JUSTEXIT
+                            End If
+                        End If
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 18, 11)) > 0 Then
+                            If SCREEN_TEXT(SESSION_TYP, p + q, 30, 3) = "001" Then
+                                eDITMSG = "001 FOUND": GoTo JUSTEXIT
+                            End If
+                        End If
+                    End If
+            End Select
+            If MN.Range(S1CELL_2NDINEL_001) = "Y" Then
+                Select Case MN.Range(S1COL_NEWINELCD & rW)
+                    Case ""
+                    Case "001": PLACEVALUE SESSION_TYP, "001", p + q, 30
+                    Case Else
+                        PLACEVALUE SESSION_TYP, "0.00", p + q, 18
+                        PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWINELCD & rW), p + q, 30
+                End Select
+            End If
+            Select Case MN.Range(S1CELL_REMOVEINELAMTINELCD)
+                Case "INEL/CD1"
+                    If MN.Range(S1CELL_APLYINELCDSPCFCRMVAL) = "Y" Then
+                        If SCREEN_TEXT(SESSION_TYP, p + q, 14, 3) = MN.Range(S1CELL_INELCDTORMV) Then
+                            REMOVEVALUE SESSION_TYP, p + q, 2: REMOVEVALUE SESSION_TYP, p + q, 14
+                        End If
+                    Else
+                        REMOVEVALUE SESSION_TYP, p + q, 2: REMOVEVALUE SESSION_TYP, p + q, 14
+                    End If
+                Case "INEL/CD2"
+                    If MN.Range(S1CELL_APLYINELCDSPCFCRMVAL) = "Y" Then
+                        If SCREEN_TEXT(SESSION_TYP, p + q, 30, 3) = MN.Range(S1CELL_INELCDTORMV).Text Then
+                            REMOVEVALUE SESSION_TYP, p + q, 18: REMOVEVALUE SESSION_TYP, p + q, 30
+                        End If
+                    Else
+                        REMOVEVALUE SESSION_TYP, p + q, 18: REMOVEVALUE SESSION_TYP, p + q, 30
+                    End If
+                Case "INEL/CD ALL"
+                    If MN.Range(S1CELL_APLYINELCDSPCFCRMVAL) = "Y" Then
+                        If SCREEN_TEXT(SESSION_TYP, p + q, 14, 3) = MN.Range(S1CELL_INELCDTORMV).Text Then
+                            REMOVEVALUE SESSION_TYP, p + q, 2: REMOVEVALUE SESSION_TYP, p + q, 14
+                        End If
+                        If SCREEN_TEXT(SESSION_TYP, p + q, 30, 3) = MN.Range(S1CELL_INELCDTORMV).Text Then
+                            REMOVEVALUE SESSION_TYP, p + q, 18: REMOVEVALUE SESSION_TYP, p + q, 30
+                        End If
+                    Else
+                        REMOVEVALUE SESSION_TYP, p + q, 2: REMOVEVALUE SESSION_TYP, p + q, 14
+                        REMOVEVALUE SESSION_TYP, p + q, 18: REMOVEVALUE SESSION_TYP, p + q, 30
+                    End If
+                Case "SPECIFIC"
+                    remINEL.RemoveAll
+                    For i = 0 To UBound(Split(MN.Range(S1COL_REMVSPCFCINEL & rW), ";"))
+                        remINEL.Add Trim(Split(MN.Range(S1COL_REMVSPCFCINEL & rW), ";")(i)), i
+                    Next i
+                    For y = 14 To 30 Step 16
+                        For x = 14 To 17
+                            If remINEL.Exists(SCREEN_TEXT(SESSION_TYP, x, y, 3)) Then
+                                REMOVEVALUE SESSION_TYP, x, y: REMOVEVALUE SESSION_TYP, x, y - 12
+                            End If
+                        Next x
+                    Next y
+                Case "N/A"
+            End Select
+            If MN.Range(S1CELL_DENYCLM) = "Y" Then
+                If Not DnlInelCdExceptions.Exists(SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)) Then
+                    If MN.Range(S1CELL_DISAFTDNL) = "Y" Then
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 18, 11)) > 0 Then
+                            MN.Range(S1COL_STATEDIT & rW) = "APPLY DISCOUNT AFTER DENIAL:INELCD2 PRESENT."
+                            HCFA_DATA_ENTRY = 0: Exit Function
+                        Else
+                            If ApplyDiscAfterDnl.Exists(SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)) Then
+                                If Len(Trim(MN.Range(S1CELL_INELCODE))) > 0 Then
+                                    If DnyByCPT.Exists(SCREEN_TEXT(SESSION_TYP, p, 41, 5)) Then
+                                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) > 0 Then
+                                            CalcDBL = Round(CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)) - CDbl(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)), 2)
+                                            If CalcDBL <> 0 Then
+                                                PLACEVALUE SESSION_TYP, Format(CalcDBL, "0.00"), p + q, 18
+                                                PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_INELCODE)), "000"), p + q, 30
+                                            Else
+                                                PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 33, 5)), p, 74
+                                                PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 33, 5)), p, 78
+                                            End If
+                                        Else
+                                            PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)), p + q, 18
+                                            PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_INELCODE)), "000"), p + q, 30
+                                        End If
+                                    End If
+                                Else
+                                    If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) > 0 Then
+                                        CalcDBL = Round(CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)) - CDbl(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)), 2)
+                                        If CalcDBL <> 0 Then
+                                            PLACEVALUE SESSION_TYP, Format(CalcDBL, "0.00"), p + q, 18
+                                            PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 30
+                                        Else
+                                            PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 33, 5)), p, 74
+                                            PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 33, 5)), p, 78
+                                        End If
+                                    Else
+                                        PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)), p + q, 18
+                                        PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 30
+                                    End If
+                                End If
+                            Else
+                                If Len(SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)) < 1 Then
+                                    PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)), p + q, 2
+                                    PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 14
+                                End If
+                            End If
+                        End If
+                        Select Case SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)
+                            Case "183"
+                                PLACEVALUE SESSION_TYP, "0", p + q, 50
+                            End Select
+                    Else
+                        REMOVEVALUE SESSION_TYP, p + q, 2: REMOVEVALUE SESSION_TYP, p + q, 14
+                        PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, p, 21, 11), p + q, 2
+                        PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 14
+                        If Len(SCREEN_TEXT(SESSION_TYP, p + q, 18, 11)) > 0 Then
+                            REMOVEVALUE SESSION_TYP, p + q, 18: REMOVEVALUE SESSION_TYP, p + q, 30
+                        End If
+                    End If
+                Else
+                    If Len(SCREEN_TEXT(SESSION_TYP, p + q, 2, 11)) < 1 Then
+                        PLACEVALUE SESSION_TYP, CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11)), p + q, 2
+                        PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 14
+                    End If
+                End If
+            End If
+            If Trim(MN.Range(SLCELL_APLYDNLAFTMEDCR)) = "Y" Then
+                If Len(SCREEN_TEXT(SESSION_TYP, p + q + 6, 4, 11)) > 0 Then
+                    PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, p + q + 6, 4, 11), p + q, 18
+                    PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p + q, 30
+                End If
+            End If
+            If Trim(MN.Range(S1CELL_REMOVEAP)) = "Y" Then REMOVEVALUE SESSION_TYP, p + l, 68
+            If Trim(MN.Range(S1CELL_REMCODESET)) = "Y" Then REMOVEVALUE SESSION_TYP, p, 39
+            If MN.Range(S1CELL_CHNGEDXCD) = "Y" Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_DXCD & rW), p + 1, 70
+            If MN.Range(S1CELL_APLYBNQTY) = "Y" Then
+                PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNCODE & rW), (p + q) + 6, 31
+                PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNQTY & rW), (p + q) + 6, 36
+            End If
+            If Trim(MN.Range(S1CELL_APLYTWOAPCD)) = "Y" And Len(Trim(MN.Range(S1COL_1STAPCD & rW))) > 0 Then _
+                PLACEVALUE SESSION_TYP, MN.Range(S1COL_1STAPCD & rW), p + l, 68
+            If MN.Range(S1CELL_APLYMODIFR) = "Y" Then
+                MOD1 = SCREEN_TEXT(SESSION_TYP, p, 47, 3)
+                MOD2 = SCREEN_TEXT(SESSION_TYP, p, 51, 3)
+                MOD3 = SCREEN_TEXT(SESSION_TYP, p, 55, 3)
+                MOD4 = SCREEN_TEXT(SESSION_TYP, p, 59, 3)
+                If ModCODES.Exists(MOD1) Or ModCODES.Exists(MOD2) Or ModCODES.Exists(MOD3) Or ModCODES.Exists(MOD4) Then
+                    PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWAPCD & rW), p + l, 68
+                End If
+            Else
+                If Len(Trim(MN.Range(S1COL_NEWAPCD & rW))) > 0 And LabCODES.Exists(SCREEN_TEXT(SESSION_TYP, p, 41, 5)) Then _
+                PLACEVALUE SESSION_TYP, Trim(MN.Range(S1COL_NEWAPCD & rW)), p + l, 68
+                If Len(Trim(MN.Range(S1COL_NEWAPCD & rW))) > 0 And Trim(MN.Range(S1CELL_APLYDX)) = "N" And Trim(MN.Range(S1CELL_APLYLAB)) = "N" Then _
+                PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWAPCD & rW), p + l, 68
+                If Trim(MN.Range(S1CELL_APLYLAB)) = "Y" Then If LabCODES.Exists(SCREEN_TEXT(SESSION_TYP, p, 41, 5)) Then _
+                If Len(Trim(MN.Range(S1COL_NEWAPCD & rW))) > 0 Then PLACEVALUE SESSION_TYP, Trim(MN.Range(S1COL_NEWAPCD & rW)), p + l, 68
+                If Len(SCREEN_TEXT(SESSION_TYP, p + 1, 70, 7)) > 0 Then
+                    If MN.Range(S1CELL_APLYDX) = "Y" Then
+                        If DxCODES.Exists(SCREEN_TEXT(SESSION_TYP, p + 1, 70, 7)) Then
+                            If SCREEN_TEXT(SESSION_TYP, p, 18, 2) = "23" Then _
+                            If Len(Trim(MN.Range(S1COL_NEWAPCD & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWAPCD & rW), p + l, 68
+                        End If
+                    End If
+                End If
+            End If
+            If MN.Range(S1CELL_REMVPROVRATE) = "Y" Then
+                If Len(SCREEN_TEXT(SESSION_TYP, 14, 50, 11)) > 0 Then REMOVEVALUE SESSION_TYP, 14, 50
+                If Len(SCREEN_TEXT(SESSION_TYP, 15, 50, 11)) > 0 Then REMOVEVALUE SESSION_TYP, 15, 50
+                If Len(SCREEN_TEXT(SESSION_TYP, 16, 50, 11)) > 0 Then REMOVEVALUE SESSION_TYP, 16, 50
+                If Len(SCREEN_TEXT(SESSION_TYP, 17, 50, 11)) > 0 Then REMOVEVALUE SESSION_TYP, 17, 50
+            End If
+            If MN.Range(S1CELL_REMVMODIFR) = "Y" Then
+                For i = 5 To 11 Step 2
+                    For j = 47 To 59 Step 4
+                        cMOD = SCREEN_TEXT(SESSION_TYP, i, j, 3)
+                        If ModCODES.Exists(cMOD) Then REMOVEVALUE SESSION_TYP, i, j
+                    Next j
+                Next i
+            End If
+            If Trim(MN.Range(S1CELL_DXLABREV)) = "Y" Then _
+            If LabCODES.Exists(SCREEN_TEXT(SESSION_TYP, p, 41, 5)) And DxCODES.Exists(SCREEN_TEXT(SESSION_TYP, p + 1, 70, 7)) Then _
+            PLACEVALUE SESSION_TYP, "#", p + l, 68
+            Select Case UCase(Trim(MN.Range(S1CELL_NEWOIELIGPD)))
+                Case "N/A"
+                Case "1ST LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIELIG & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 20, 4: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIELIG & rW), 20, 4
+                    End If
+                    If Len(Trim(MN.Range(S1COL_NEWOIPD & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 20, 16: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIPD & rW), 20, 16
+                    End If
+                Case "2ND LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIELIG & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 21, 4: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIELIG & rW), 21, 4
+                    End If
+                    If Len(Trim(MN.Range(S1COL_NEWOIPD & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 21, 16: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIPD & rW), 21, 16
+                    End If
+                Case "3RD LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIELIG & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 22, 4: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIELIG & rW), 22, 4
+                    End If
+                    If Len(Trim(MN.Range(S1COL_NEWOIPD & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 22, 16: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIPD & rW), 22, 16
+                    End If
+                Case "4TH LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIELIG & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 23, 4: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIELIG & rW), 23, 4
+                    End If
+                    If Len(Trim(MN.Range(S1COL_NEWOIPD & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 23, 16: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIPD & rW), 23, 16
+                    End If
+                Case "ALL LINES"
+                    If Len(Trim(MN.Range(S1COL_NEWOIELIG & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, p + l, 4: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIELIG & rW), p + l, 4
+                    End If
+                    If Len(Trim(MN.Range(S1COL_NEWOIPD & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, p + l, 16: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIPD & rW), p + l, 16
+                    End If
+            End Select
+            Select Case UCase(Trim(MN.Range(S1CELL_NEWOIINDCTR)))
+                Case "N/A"
+                Case "1ST LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIIND & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 20, 28: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIIND & rW), 20, 28
+                    End If
+                Case "2ND LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIIND & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 21, 28: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIIND & rW), 21, 28
+                    End If
+                Case "3RD LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIIND & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 22, 28: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIIND & rW), 22, 28
+                    End If
+                Case "4TH LINE"
+                    If Len(Trim(MN.Range(S1COL_NEWOIIND & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, 23, 28: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIIND & rW), 23, 28
+                    End If
+                Case "ALL LINES"
+                    If Len(Trim(MN.Range(S1COL_NEWOIIND & rW))) > 0 Then
+                        REMOVEVALUE SESSION_TYP, p + l, 28: PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWOIIND & rW), p + l, 28
+                    End If
+            End Select
+            If MN.Range(S1CELL_APLYGRIDPRC) = "Y" Then
+                cHG = CDbl(SCREEN_TEXT(SESSION_TYP, p, 21, 11))
+                cPT = CStr(SCREEN_TEXT(SESSION_TYP, p, 41, 6))
+                aAMT = GRID_PRICES(cPT)
+                If cHG > aAMT And aAMT <> 0 Then
+                    REMOVEVALUE SESSION_TYP, p + l, 2: PLACEVALUE SESSION_TYP, CStr(Format(cHG - aAMT, "0.00")), p + l, 2
+                    REMOVEVALUE SESSION_TYP, p + l, 14: PLACEVALUE SESSION_TYP, "997", p + l, 14
+                End If
+            End If
+            If MN.Range(S1CELL_DNYS9451) = "Y" Then
+                If SCREEN_TEXT(SESSION_TYP, p, 41, 5) = "S9451" Then
+                    PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, p, 21, 11), p + q, 2
+                    PLACEVALUE SESSION_TYP, "947", p + q, 14
+                End If
+            End If
+            If MN.Range(S1CELL_IDHCR) = "Y" Then
+                If PossibleHCR.Exists(SCREEN_TEXT(SESSION_TYP, p, 41, 5)) Then
+                    Select Case SCREEN_TEXT(SESSION_TYP, p + q, 14, 3)
+                        Case "947", "200", "750", "751", "800", "804"
+                            MN.Range(S1COL_STATEDIT & rW) = "POSSIBLE HCR"
+                            HCFA_DATA_ENTRY = 0: Exit Function
+                    End Select
+                 End If
+            End If
+            If MN.Range(S1CELL_DA) = "Y" Then
+                PLACEVALUE SESSION_TYP, MN.Range(S1CELL_DA_VAL), p + q, 76
+            End If
+            If MN.Range(SLCELL_REMTU) = "Y" Then REMOVEVALUE SESSION_TYP, p, 63
+            If MN.Range(S1CELL_ADDTIME) = "Y" And MN.Range(S1COL_TMEUNIT & rW) <> "" And MN.Range(S1COL_TMEUNTSTAT & rW) = "" Then
+                aTIME = CInt(MN.Range(S1COL_TMEUNIT & rW))
+                If Len(SCREEN_TEXT(SESSION_TYP, p, 63, 4)) > 0 Then oTIME = CInt(SCREEN_TEXT(SESSION_TYP, p, 63, 4)) Else oTIME = 0
+                nTIME = aTIME + oTIME
+                If nTIME < 100 Then
+                    PLACEVALUE SESSION_TYP, nTIME, p, 63
+                    If eMSGS = "" Then eMSGS = eMSGS & "TIME updated from " & oTIME & " to " & nTIME & "." Else _
+                    eMSGS = eMSGS & cHr(10) & eMSGS & "TIME updated from " & oTIME & " to " & nTIME & "."
+                Else
+                    If eMSGS = "" Then eMSGS = eMSGS & "TIME will exceed 99, no action done." Else _
+                    eMSGS = eMSGS & cHr(10) & eMSGS & "TIME will exceed 99, no action done."
+                End If
+                MN.Range(S1COL_TMEUNTSTAT & rW) = eMSGS
+            End If
+        End If: q = q - 1: l = l - 1
+    Next p
+    If MN.Range(S1CELL_APLY631INEL) = "Y" Then APPLY_631_INEL SESSION_TYP, "HCFA", "631"
+    If MN.Range(S1CELL_APLY034INEL) = "Y" Then APPLY_631_INEL SESSION_TYP, "HCFA", "034"
+    If MN.Range(S1CELL_REMOVEPRV) = "Y" Then REMOVEVALUE SESSION_TYP, 26, 9
+    If Len(Trim(MN.Range(S1COL_NEWPRVCD & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWPRVCD & rW), 26, 9
+     
+    If MN.Range(S1CELL_VERIFY) = "Y" Then  'Show confirmation
+        If MsgBox("Verify if all changes applied correctly." & vbNewLine & "Do you want to continue?", vbYesNo, ThisWorkbook.Name) <> vbYes Then
+            MsgBox "Macro processing cancelled.", vbExclamation, ThisWorkbook.Name
+            MN.Range(S1COL_TMEUNTSTAT & MN.Range(S1CELL_START) & ":" & S1COL_TMEUNTSTAT & MN.Range(S1CELL_END)).ClearContents
+            End
+        End If
+    End If
+     
+    SENDTHIS_KEY SESSION_TYP, "ENTER"
+    If InStr(1, SCREEN_TEXT(SESSION_TYP, 30, 1, 20), "EDIT ERROR") > 0 Then
+        If SCREEN_TEXT(SESSION_TYP, 24, 2, 4) = "MPIN" Then REMOVEVALUE SESSION_TYP, 24, 7
+        If SCREEN_TEXT(SESSION_TYP, 22, 29, 4) = "MPIN" Then REMOVEVALUE SESSION_TYP, 22, 34
+        SENDTHIS_KEY SESSION_TYP, "ENTER"
+    End If
+    If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS445.01" Then
+        If MN.Range(S1CELL_APLYDPSV) = "Y" Then
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            PLACEVALUE SESSION_TYP, "x", 29, 76
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+        Else
+            If IsNumeric(SCREEN_TEXT(SESSION_TYP, 17, 66, 11)) Then
+                MN.Range(S1COL_STATEDIT & rW) = "POSSIBLE DUP"
+            Else
+                MN.Range(S1COL_STATEDIT & rW) = SCREEN_TEXT(SESSION_TYP, 17, 58, 20)
+            End If
+            HCFA_DATA_ENTRY = 0: Exit Function
+        End If
+    End If
+    eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+    If InStr(1, eDITMSG, "1432-CALC CHRG") > 0 Then
+        If Trim(MN.Range(SLCELL_APLYDNLAFTMEDCR)) = "Y" Then
+            For p = 20 To 23
+                If (Len(SCREEN_TEXT(SESSION_TYP, p, 4, 11)) > 0) And (Len(SCREEN_TEXT(SESSION_TYP, p, 16, 11)) > 0) Then
+                    PLACEVALUE SESSION_TYP, Round(CDbl(SCREEN_TEXT(SESSION_TYP, p, 4, 11)) - CDbl(SCREEN_TEXT(SESSION_TYP, p, 16, 11)), 2), p - 6, 18
+                    PLACEVALUE SESSION_TYP, Format(Trim(MN.Range(S1CELL_DENIALCODE)), "000"), p - 6, 30
+                End If
+            Next p
+        Else
+            PLACEVALUE SESSION_TYP, "30", 5, 18: PLACEVALUE SESSION_TYP, "30", 7, 18: PLACEVALUE SESSION_TYP, "30", 9, 18
+            PLACEVALUE SESSION_TYP, "30", 11, 18: PLACEVALUE SESSION_TYP, "x", 29, 69
+        End If
+        SENDTHIS_KEY SESSION_TYP, "ENTER"
+        If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS450.01" Then
+            MN.Range(S1COL_STATEDIT & rW) = SCREEN_TEXT(SESSION_TYP, 31, 2, 60)
+            HCFA_DATA_ENTRY = 0: Exit Function
+        End If
+    End If: eMSGS = ""
+EDIT_BNCODES:
+    eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+    If InStr(1, eDITMSG, "FOR BN") > 0 Then
+        eMSGS = Trim(eMSGS & " " & eDITMSG)
+        sBn = Trim(Mid(eDITMSG, InStr(1, eDITMSG, ":") + 1, 3))
+        Select Case Left(eDITMSG, 6)
+            Case "SAD 01"
+                PLACEVALUE SESSION_TYP, sBn, 20, 31
+                If Len(Trim(MN.Range(S1COL_BNQTY & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNQTY & rW), 20, 36
+                If MN.Range(S1CELL_APPLYBNTHOLD) = "Y" Then
+                    If SCREEN_TEXT(SESSION_TYP, 14, 14, 4) = "908" Then
+                        PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, 5, 21, 11) - SCREEN_TEXT(SESSION_TYP, 14, 2, 11), 20, 36
+                    Else
+                        eDITMSG = "MANUAL BN AMT NEEDS TO BE ENTERED."
+                        GoTo JUSTEXIT
+                    End If
+                End If
+            Case "SAD 02"
+                PLACEVALUE SESSION_TYP, sBn, 21, 31
+                If Len(Trim(MN.Range(S1COL_BNQTY & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNQTY & rW), 21, 36
+                If MN.Range(S1CELL_APPLYBNTHOLD) = "Y" Then
+                    If SCREEN_TEXT(SESSION_TYP, 15, 14, 4) = "908" Then
+                        PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, 7, 21, 11) - SCREEN_TEXT(SESSION_TYP, 15, 2, 11), 21, 36
+                    Else
+                        eDITMSG = "MANUAL BN AMT NEEDS TO BE ENTERED."
+                        GoTo JUSTEXIT
+                    End If
+                End If
+            Case "SAD 03"
+                PLACEVALUE SESSION_TYP, sBn, 22, 31
+                If Len(Trim(MN.Range(S1COL_BNQTY & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNQTY & rW), 22, 36
+                If MN.Range(S1CELL_APPLYBNTHOLD) = "Y" Then
+                    If SCREEN_TEXT(SESSION_TYP, 16, 14, 4) = "908" Then
+                        PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, 9, 21, 11) - SCREEN_TEXT(SESSION_TYP, 16, 2, 11), 22, 36
+                    Else
+                        eDITMSG = "MANUAL BN AMT NEEDS TO BE ENTERED."
+                        GoTo JUSTEXIT
+                    End If
+                End If
+            Case "SAD 04"
+                PLACEVALUE SESSION_TYP, sBn, 23, 31
+                If Len(Trim(MN.Range(S1COL_BNQTY & rW))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_BNQTY & rW), 23, 36
+                If MN.Range(S1CELL_APPLYBNTHOLD) = "Y" Then
+                    If SCREEN_TEXT(SESSION_TYP, 17, 14, 4) = "908" Then
+                        PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, 11, 21, 11) - SCREEN_TEXT(SESSION_TYP, 17, 2, 11), 23, 36
+                    Else
+                        eDITMSG = "MANUAL BN AMT NEEDS TO BE ENTERED."
+                        GoTo JUSTEXIT
+                    End If
+                End If
+        End Select
+        SENDTHIS_KEY SESSION_TYP, "ENTER"
+        If eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78)) Then
+            MN.Range(S1COL_STATEDIT & rW) = eDITMSG
+            HCFA_DATA_ENTRY = 0: Exit Function
+        Else
+            eMSGS = eMSGS & " " & NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+            GoTo EDIT_BNCODES
+        End If
+    End If
+APPLYDXEXCEPTION:
+    If MN.Range(S1CELL_APLYDXEXCPTN) = "Y" Then
+        eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+        If InStr(1, eDITMSG, "INVALID DX FOR SERVICE") > 0 Then
+            eMSGS = Trim(eMSGS & " " & eDITMSG)
+            Select Case Trim(Left(eDITMSG, 6))
+                Case "SAD 01": PLACEVALUE SESSION_TYP, "E", 6, 78
+                Case "SAD 02": PLACEVALUE SESSION_TYP, "E", 8, 78
+                Case "SAD 03": PLACEVALUE SESSION_TYP, "E", 10, 78
+                Case "SAD 04": PLACEVALUE SESSION_TYP, "E", 12, 78
+            End Select
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            eMSGS = eMSGS & " " & NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+            GoTo APPLYDXEXCEPTION
+        End If
+    End If
+    eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+    If InStr(1, eDITMSG, "1235-INVALID POS/TOS") Or InStr(1, eDITMSG, "1256-OLD") Or InStr(1, eDITMSG, "SAD 02 100") Then
+        HCFA_TOS_ENTRY SESSION_TYP, MN.Range(S1COL_NEWTOS & rW), eDITMSG, rW
+    End If
+    eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+    If InStr(1, eDITMSG, "SURP BILL") Or InStr(1, eDITMSG, "SURPRISE BILL") Then
+        Select Case SCREEN_TEXT(SESSION_TYP, 26, 9, 1)
+            Case "E", "G", "Y"
+                PLACEVALUE SESSION_TYP, "}", 26, 9
+                SENDTHIS_KEY SESSION_TYP, "ENTER"
+        End Select
+    End If
+SCREEN_CPS506:
+    If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS506.01" Then
+        If SCREEN_TEXT(SESSION_TYP, 7, 8, 1) = "1" And MN.Range(S1CELL_PAYEE) = "0" Then
+            MN.Range(S1COL_STATEDIT & rW) = "CHANGE PAYEE TO 1"
+            HCFA_DATA_ENTRY = 0: Exit Function
+        End If
+        If MN.Range(S1CELL_UPDTOCFOR700) = "Y" Then
+            Set Inel700Dict = INEL_700_COLLECTION(SESSION_TYP, rW)
+            PLACEVALUE SESSION_TYP, IIf(Inel700Dict.Exists(1), "00010", SCREEN_TEXT(SESSION_TYP, 5, 33, 5)), 5, 33
+            PLACEVALUE SESSION_TYP, IIf(Inel700Dict.Exists(2), "00010", SCREEN_TEXT(SESSION_TYP, 7, 33, 5)), 7, 33
+            PLACEVALUE SESSION_TYP, IIf(Inel700Dict.Exists(3), "00010", SCREEN_TEXT(SESSION_TYP, 9, 33, 5)), 9, 33
+            PLACEVALUE SESSION_TYP, IIf(Inel700Dict.Exists(4), "00010", SCREEN_TEXT(SESSION_TYP, 11, 33, 5)), 11, 33
+            PLACEVALUE SESSION_TYP, "x", 29, 69
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS445.01" Then
+                If MN.Range(S1CELL_APLYDPSV) = "Y" Then
+                    SENDTHIS_KEY SESSION_TYP, "ENTER"
+                    PLACEVALUE SESSION_TYP, "x", 29, 76
+                    SENDTHIS_KEY SESSION_TYP, "ENTER"
+                Else
+                    If IsNumeric(SCREEN_TEXT(SESSION_TYP, 17, 66, 11)) Then MN.Range(S1COL_STATEDIT & rW) = "POSSIBLE DUP" Else _
+                    MN.Range(S1COL_STATEDIT & rW) = SCREEN_TEXT(SESSION_TYP, 17, 58, 20)
+                    HCFA_DATA_ENTRY = 0: Exit Function
+                End If
+            End If
+            If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) <> "CPS506.01" Then
+                HCFA_DATA_ENTRY = 0: Exit Function
+            End If
+        End If
+        If MN.Range(S1CELL_VLDTEAMTPD) = "Y" Then
+            If IS_IT_FULLY_PAID(SESSION_TYP, rTNMSG, "InelCodes") <> True Then
+                If Len(rTNMSG) <> 0 Then MN.Range(S1COL_STATEDIT & rW) = rTNMSG Else MN.Range(S1COL_STATEDIT & rW) = "NOT PROCESSED. NOT 100% FULLY PD."
+                HCFA_DATA_ENTRY = 0: Exit Function
+            End If
+        End If
+        If MN.Range(S1CELL_VLDTEAMTPDBYCPT) = "Y" Then
+            If IS_IT_FULLY_PAID(SESSION_TYP, rTNMSG, "CPTCodes") <> True Then
+                If Len(rTNMSG) <> 0 Then MN.Range(S1COL_STATEDIT & rW) = rTNMSG Else
+                MN.Range(S1COL_STATEDIT & rW) = "NOT PROCESSED. NOT 100% FULLY PD."
+                HCFA_DATA_ENTRY = 0: Exit Function
+            End If
+        End If
+        If MN.Range(S1CELL_858AMTINQ) = "Y" Then
+           MN.Range(S1COL_858AMT & rW) = "'" & Format(IIf(Len(Trim(MN.Range(S1COL_858AMT & rW))) > 0, CDbl(MN.Range(S1COL_858AMT & rW)) + CDbl(TOTAL_AMT_858(SESSION_TYP)), TOTAL_AMT_858(SESSION_TYP)), "#.00")
+           HCFA_DATA_ENTRY = 1: Exit Function
+        End If
+        If MN.Range(S1CELL_APLYTWOAPCD) = "Y" And Len(Trim(MN.Range(S1COL_2NDAPCD & rW))) > 0 Then HCFA_AP_CODE_ENTRY SESSION_TYP, rW
+        If MN.Range(S1CELL_UPDTHIC) = "Y" And Len(Trim(MN.Range(S1COL_SEQNO & rW))) > 0 And _
+        Len(Trim(MN.Range(S1COL_NEWPLANID & rW))) > 0 And Len(Trim(MN.Range(S1COL_HICSTAT & rW))) = 0 Then HIC_PLAN_ID_UPDATE_BY_CCN SESSION_TYP, rW
+        If MN.Range(S1CELL_APLY631INEL) = "Y" Then BY_PASS_DUPLICATE SESSION_TYP, "HCFA"
+        If MN.Range(S1CELL_APLY034INEL) = "Y" Then BY_PASS_DUPLICATE SESSION_TYP, "HCFA"
+        If MN.Range(S1CELL_CHKINEL) = "Y" Then
+            If CHECK_INEL_CODE(SESSION_TYP, rW) <> False Then
+                HCFA_DATA_ENTRY = 0: Exit Function
+            End If
+        End If
+DATAENTRY_506:
+        DATA_ENTRY_IN_CPS506 SESSION_TYP, rW
+        If MN.Range(S1CELL_VERIFY) = "Y" Then
+            If MsgBox("Verify if all changes applied correctly." & vbNewLine & "Do you want to continue?", vbYesNo, ThisWorkbook.Name) <> vbYes Then
+                MsgBox "Macro processing cancelled.", vbExclamation, ThisWorkbook.Name: End 'Abort
+            End If
+        End If
+        SENDTHIS_KEY SESSION_TYP, "ENTER"
+        eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+        If InStr(1, eDITMSG, "SAF") > 0 Then
+            PLACEVALUE SESSION_TYP, "SAF", 5, 31
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+        End If
+        eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+        If InStr(1, eDITMSG, "CRL 37 PROMPT PAY - RLS TYPE R REQUIRED") > 0 Then
+            PLACEVALUE SESSION_TYP, "R", 3, 39
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+        End If
+        eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+        If InStr(1, eDITMSG, "CRL 36 281136 DENIAL RELEASE CODE REQUIRED") > 0 Then
+            PLACEVALUE SESSION_TYP, "71", 3, 13: PLACEVALUE SESSION_TYP, "Y", 3, 39
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+        End If
+        eDITMSG = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+        If InStr(1, eDITMSG, "CODES FOR SAME SERVICE") > 0 Then
+            SENDTHIS_KEY SESSION_TYP, "PF8"
+            PLACEVALUE SESSION_TYP, "450", 2, 37
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            For i = 14 To 17
+                Select Case SCREEN_TEXT(SESSION_TYP, i, 14, 3)
+                    Case "908"
+                        If Len(SCREEN_TEXT(SESSION_TYP, i, 2, 11)) < 1 Then REMOVEVALUE SESSION_TYP, i, 14
+                End Select
+            Next i
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS506.01" Then
+                MN.Range(S1COL_STATEDIT & rW) = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 2, 78))
+                HCFA_DATA_ENTRY = 0: Exit Function
+            End If
+            GoTo DATAENTRY_506
+        End If
+        If SCREEN_TEXT(SESSION_TYP, 1, 74, 3) = "115" Then
+            If InStr(1, eDITMSG, "ROLLBACK!") > 0 Then _
+            MN.Range(S1COL_STATEDIT & rW) = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 2, 2, 48)) & " | " & eDITMSG Else _
+            MN.Range(S1COL_STATEDIT & rW) = eDITMSG
+            HCFA_DATA_ENTRY = 0: Exit Function
+        End If
+        If SCREEN_TEXT(SESSION_TYP, 1, 74, 3) = "112" Then
+            MN.Range(S1COL_STATEDIT & rW) = Trim(MN.Range(S1COL_STATEDIT & rW) & " Released.")
+        Else
+            MN.Range(S1COL_STATEDIT & rW) = NORMALIZED_STRING_VALUE(MN.Range(S1COL_STATEDIT & rW) & " Not Released.")
+            MN.Range(S1COL_STATEDIT & rW) = NORMALIZED_STRING_VALUE(SCREEN_TEXT(SESSION_TYP, 31, 12, 60))
+            If SCREEN_TEXT(SESSION_TYP, 1, 74, 3) = "114" Then MN.Range(S1COL_STATEDIT & rW) = Trim(MN.Range(S1COL_STATEDIT & rW) & " Duplicate Claim")
+            HCFA_DATA_ENTRY = 0: Exit Function
+        End If
+    Else
+        If InStr(1, eDITMSG, "SAF") > 0 Then
+            PLACEVALUE SESSION_TYP, "SAF", 5, 31
+            SENDTHIS_KEY SESSION_TYP, "ENTER"
+            GoTo SCREEN_CPS506
+        End If
+JUSTEXIT:
+        MN.Range(S1COL_STATEDIT & rW) = eDITMSG & " " & eMSGS
+        HCFA_DATA_ENTRY = 0
+    End If
+End Function
+
+Public Function HCFA_TOS_ENTRY(ByVal SESSION_TYP As String, ByVal nTOS As String, ByVal eDIT As String, ByVal rW As Long)
+    Select Case Mid(eDIT, 6, 1)
+        Case "1"
+            PLACEVALUE SESSION_TYP, CStr(nTOS), 5, 18
+            If (SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 7, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 7, 18
+            If (SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 9, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 9, 18
+            If (SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 11, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 11, 18
+        Case "2"
+            PLACEVALUE SESSION_TYP, CStr(nTOS), 7, 18
+            If (SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 5, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 5, 18
+            If (SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 9, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 9, 18
+            If (SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 11, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 11, 18
+        Case "3"
+            PLACEVALUE SESSION_TYP, CStr(nTOS), 9, 18
+            If (SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 5, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 5, 18
+            If (SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 7, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 7, 18
+            If (SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 11, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 11, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 11, 18
+        Case "4"
+            PLACEVALUE SESSION_TYP, CStr(nTOS), 11, 18
+            If (SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 5, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 5, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 5, 18
+            If (SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 7, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 7, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 7, 18
+            If (SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".00" Or SCREEN_TEXT(SESSION_TYP, 9, 22, 10) = ".01") And Len(SCREEN_TEXT(SESSION_TYP, 9, 22, 10)) > 1 Then PLACEVALUE SESSION_TYP, CStr(nTOS), 9, 18
+    End Select
+    If Len(SCREEN_TEXT(SESSION_TYP, 14, 14, 3)) > 0 And SCREEN_TEXT(SESSION_TYP, 14, 14, 3) = Trim(MN.Range(S1COL_OLDINELCD & rW)) Then
+        REMOVEVALUE SESSION_TYP, 14, 14: If Len(Trim(Trim(MN.Range(S1COL_NEWINELCD & rW)))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWINELCD & rW), 14, 14
+    End If
+    If Len(SCREEN_TEXT(SESSION_TYP, 15, 14, 3)) > 0 And SCREEN_TEXT(SESSION_TYP, 15, 14, 3) = Trim(MN.Range(S1COL_OLDINELCD & rW)) Then
+        REMOVEVALUE SESSION_TYP, 15, 14: If Len(Trim(Trim(MN.Range(S1COL_NEWINELCD & rW)))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWINELCD & rW), 15, 14
+    End If
+    If Len(SCREEN_TEXT(SESSION_TYP, 16, 14, 3)) > 0 And SCREEN_TEXT(SESSION_TYP, 16, 14, 3) = Trim(MN.Range(S1COL_OLDINELCD & rW)) Then
+        REMOVEVALUE SESSION_TYP, 16, 14: If Len(Trim(Trim(MN.Range(S1COL_NEWINELCD & rW)))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWINELCD & rW), 16, 14
+    End If
+    If Len(SCREEN_TEXT(SESSION_TYP, 17, 14, 3)) > 0 And SCREEN_TEXT(SESSION_TYP, 17, 14, 3) = Trim(MN.Range(S1COL_OLDINELCD & rW)) Then
+        REMOVEVALUE SESSION_TYP, 17, 14: If Len(Trim(Trim(MN.Range(S1COL_NEWINELCD & rW)))) > 0 Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_NEWINELCD & rW), 17, 14
+    End If
+    PLACEVALUE SESSION_TYP, "x", 29, 69
+    SENDTHIS_KEY SESSION_TYP, "ENTER"
+End Function
+
+Private Function SWITCH_MOD(ByVal SESSION_TYP As String, ByVal p As Integer, ByVal q As Integer) As Boolean
+    Dim i As Integer, m As String, dsAMT As String, LnNO As String
+    SWITCH_MOD = False
+    m = SCREEN_TEXT(SESSION_TYP, p, 47, 3)
+    For i = 47 To 59 Step 4
+        Select Case SCREEN_TEXT(SESSION_TYP, p, i, 3)
+            Case "P3", "P4", "P5"
+                SWITCH_MOD = True
+                PLACEVALUE SESSION_TYP, SCREEN_TEXT(SESSION_TYP, p, i, 3), p, 47
+                PLACEVALUE SESSION_TYP, m, p, i
+                If MN.Range(SLCELL_APPLYDISCAFTFLIP) = "Y" Then
+                    LnNO = SCREEN_TEXT(SESSION_TYP, p, 2, 1)
+                    If MN.Range(S1CELL_APLYUC) = "Y" Then PLACEVALUE SESSION_TYP, "x", 29, 69
+                    SENDTHIS_KEY SESSION_TYP, "ENTER"
+                    dsAMT = APPLY_DISCOUNT_AFTER_SWITCH(LnNO)
+                    If dsAMT <> "" Then
+                        PLACEVALUE SESSION_TYP, dsAMT, p + q, 2  'INEL 1
+                        PLACEVALUE SESSION_TYP, "908", p + q, 14
+                        PLACEVALUE SESSION_TYP, Round(CLng(SCREEN_TEXT(SESSION_TYP, p + 1, 4, 10)) / 2, 2), p + q, 18 'INEL 2
+                        PLACEVALUE SESSION_TYP, "930", p + q, 30 '
+                        PLACEVALUE SESSION_TYP, "x", 29, 69
+                    Else 'NO DISCOUNT AMOUNT FOUND AFTER SWITCH
+                        Stop
+                    End If
+                End If
+                Exit For
+        End Select
+    Next i
+    If SWITCH_MOD = True Then
+    End If
+End Function
+
+Private Function APPLY_DISCOUNT_AFTER_SWITCH(ByVal SESSION_TYP As String, ByVal LnNO As String) As String
+    Dim j As Integer, k As Integer, mRK As String
+    APPLY_DISCOUNT_AFTER_SWITCH = ""
+    SENDTHIS_KEY SESSION_TYP, "PF8"
+    PLACEVALUE SESSION_TYP, "408", 2, 37
+    SENDTHIS_KEY SESSION_TYP, "ENTER"
+FndIT:
+    mRK = SCREEN_TEXT(SESSION_TYP, 3, 2, 70)
+    For j = 3 To 17 Step 14
+        If SCREEN_TEXT(SESSION_TYP, j, 2, 3) = Format(LnNO, "000") Then
+            For k = 10 To 58 Step 12
+                Select Case SCREEN_TEXT(SESSION_TYP, j + 3, k, 3)
+                    Case "908"
+                        APPLY_DISCOUNT_AFTER_SWITCH = SCREEN_TEXT(SESSION_TYP, j + 4, k - 7, 10)
+                        SENDTHIS_KEY SESSION_TYP, "PF8"
+                        PLACEVALUE SESSION_TYP, "450", 2, 37
+                        SENDTHIS_KEY SESSION_TYP, "ENTER"
+                        Exit Function
+                End Select
+            Next k
+        End If
+    Next j
+    SENDTHIS_KEY SESSION_TYP, "PF11"
+    If mRK <> SCREEN_TEXT(SESSION_TYP, 3, 2, 70) Then Exit Function
+    GoTo FndIT
+End Function
+
+Public Sub HCFA_AP_CODE_ENTRY(ByVal SESSION_TYP As String, ByVal rW As Long)
+    Dim i As Integer, l As Integer
+    If SCREEN_TEXT(SESSION_TYP, 1, 2, 11) = "CPS520.01" Then
+        SENDTHIS_KEY SESSION_TYP, "PF8"
+        PLACEVALUE SESSION_TYP, "450", 2, 37
+        SENDTHIS_KEY SESSION_TYP, "ENTER"
+        l = 15
+        For i = 5 To 11 Step 2
+            If SCREEN_TEXT(SESSION_TYP, i, 4, 6) <> "" Then PLACEVALUE SESSION_TYP, MN.Range(S1COL_2NDAPCD & rW), i + l, 68: DoEvents
+            l = l - 1
+        Next i
+    End If
+    PLACEVALUE SESSION_TYP, "x", 29, 69
+    SENDTHIS_KEY SESSION_TYP, "ENTER"
+End Sub
