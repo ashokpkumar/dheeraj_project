@@ -1,0 +1,428 @@
+Option Explicit
+Public wSAPP As Object
+Public autECLConnList As Object
+Public autECLOIA As Object
+Public Declare PtrSafe Function URLDownloadToFile Lib "urlmon" Alias "URLDownloadToFileA" _
+(ByVal pCaller As Long, ByVal szURL As String, ByVal szFileName As String, ByVal dwReserved As Long, ByVal lpfnCB As Long) As Long
+
+Public Sub ALL_AVAILABLE_SESSIONS(ByVal SESSION_TYP As String) 'ADDED 2026.09.23
+    Dim fRME As Variant, f As Variant, iNDX As Integer, lST As String, nME As String
+    Dim oSYS As Object, oSES As Object
+    With MN
+       .Range("D3:J3").ClearContents
+        With .Range("D3").Validation
+           .Delete:  nME = "": lST = ""
+            Select Case SESSION_TYP
+                Case "REFLECTION" 'ADDED 2026.09.23
+                    Set fRME = REFLECTION_ALL(True)
+                    For Each f In fRME
+                        If f.ViewCount > 0 Then
+                            nME = Trim(f.SelectedView.Control.Screen.Parent.SessionFilePath)
+                            If InStr(1, nME, ".rd3x") > 0 Then lST = lST & nME & ","
+                        End If
+                    Next f
+                    lST = Trim(Replace(lST & ".", ",.", ""))
+                Case "IBM PCOMM"
+                    Set autECLConnList = CreateObject("PCOMM.autECLConnList")
+                    autECLConnList.Refresh
+                    For iNDX = 1 To autECLConnList.Count
+                        lST = lST & autECLConnList(iNDX).Name & ","
+                    Next iNDX
+                    lST = Replace(Trim(Replace(lST & ".", ",.", "")), ".", "")
+                Case "ATTACHMATE"
+                    Set oSYS = CreateObject("EXTRA.System")
+                    Set oSES = oSYS.Sessions
+                    For iNDX = 1 To oSES.Count
+                        nME = Trim(oSES.Item(iNDX).FullName)
+                        If InStr(1, nME, ".edp", vbTextCompare) > 0 Then lST = lST & nME & ","
+                    Next iNDX
+                    lST = Trim(Replace(lST & ".", ",.", ""))
+                Case Else
+                    MsgBox "INVALID TYPE OF SESSION", vbCritical, "HELPER": End
+            End Select
+            If Len(lST) > 0 Then
+                With MN.Range("D3").Validation
+                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:=xlBetween, Formula1:=lST
+                    .IgnoreBlank = True: .InCellDropdown = True: .InputTitle = "": .ErrorTitle = ""
+                    .InputMessage = "SELECT AVAILABLE SESSION": .ErrorMessage = "": .ShowInput = True: .ShowError = False
+                End With
+            End If
+        End With
+    End With
+    Set fRME = Nothing: Set oSYS = Nothing: Set oSES = Nothing: Set f = Nothing
+End Sub
+
+Public Function REFLECTION_ALL(ByVal bLN As Boolean) As Collection
+    Dim fRMES As New Collection, oSYS As Object
+    On Error Resume Next
+    Do
+        Set oSYS = GetObject("Reflection Workspace")
+        If Err = 0 Then
+            fRMES.Add oSYS.GetObject("Frame")
+            oSYS.AutomationServerName = "already got this one"
+        Else
+            Err.Clear: Exit Do
+        End If
+    Loop
+    Do
+        Set oSYS = GetObject("already got this one")
+        If Err = 0 Then
+            oSYS.AutomationServerName = "Reflection Workspace"
+        Else
+            Err.Clear: Exit Do
+        End If
+    Loop
+    Set REFLECTION_ALL = fRMES
+    Set oSYS = Nothing: Set fRMES = Nothing
+End Function
+
+Public Function CURRENT_SESSION(ByVal SESSION_TYP As String, Optional SESSION_ID As String) As Boolean
+    Dim oSYS As Object, oSES As Object, mSG As String, iNDX As Integer, nME As String
+    Dim fRME As Variant, f As Variant, OldSystemTimeout&, g_HostSettleTime
+    On Error GoTo ErrHandler
+    CURRENT_SESSION = False
+    Select Case Trim(SESSION_TYP)
+        Case "REFLECTION" 'ADDED 2026.09.23
+            Set fRME = REFLECTION_ALL(True)
+            For Each f In fRME
+                If f.ViewCount > 0 Then
+                    nME = Trim(f.SelectedView.Control.Screen.Parent.SessionFilePath)
+                    If Len(SESSION_ID) > 0 Then
+                        If UCase(nME) = UCase(SESSION_ID) Then
+                            Set oSES = f: Exit For
+                        End If
+                    Else
+                        Set oSES = f: Exit For
+                    End If
+                End If
+            Next f
+            If oSES Is Nothing Then mSG = "Could not create the Reflection System object."
+            Set wSAPP = oSES.View(1).Control
+            If wSAPP Is Nothing Then mSG = "Could not create the Reflection Session object."
+        Case "ATTACHMATE"
+            g_HostSettleTime = 3000
+            Set oSYS = CreateObject("EXTRA.System")
+            OldSystemTimeout& = oSYS.TimeoutValue
+            If g_HostSettleTime > OldSystemTimeout Then oSYS.TimeoutValue = g_HostSettleTime
+            If oSYS Is Nothing Then mSG = "Could not create the EXTRA System object."
+            Set oSES = oSYS.Sessions
+            If oSES Is Nothing Then mSG = "Could not create the Sessions collection object."
+            If Len(SESSION_ID) > 0 Then
+                If oSES.Count > 1 Then
+                    For iNDX = 1 To oSES.Count
+                        If UCase(SESSION_ID) = UCase(Trim(oSES.Item(iNDX).FullName)) Then
+                            Set wSAPP = oSES.Item(iNDX): Exit For
+                        End If
+                    Next iNDX
+                Else
+                    Set wSAPP = oSES.Item(SESSION_ID)
+                End If
+            Else
+                Set wSAPP = oSYS.ActiveSession
+            End If
+            If (wSAPP Is Nothing) Then mSG = "Could not create the Session object."
+        Case "IBM PCOMM"
+            Set wSAPP = CreateObject("PCOMM.autECLPS")
+            Set autECLOIA = CreateObject("PCOMM.autECLOIA")
+            autECLOIA.SetConnectionByName (SESSION_ID)
+            wSAPP.SetConnectionByName (SESSION_ID)
+    End Select
+    CURRENT_SESSION = True
+    Exit Function
+ErrHandler:
+    MsgBox "Unable to communicate with session." & vbNewLine & vbNewLine & mSG & _
+    vbNewLine & vbNewLine & Err.Description, vbCritical, ThisWorkbook.Name
+    Set wSAPP = Nothing: Set oSYS = Nothing: Set oSES = Nothing: Set autECLOIA = Nothing
+End Function
+
+Public Function SCREEN_TEXT(ByVal SESSION_TYP As String, ByVal r As Integer, ByVal C As Integer, ByVal l As Integer) As String
+    SCREEN_TEXT = ""
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    SCREEN_TEXT = UCase(Trim(.GetText(r, C, l)))
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    SCREEN_TEXT = UCase(Trim(.GetString(r, C, l)))
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+                SCREEN_TEXT = UCase(Trim(.GetText(r, C, l)))
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function SENDTHIS_KEY(ByVal SESSION_TYP As String, ByVal KEY_VAL As String)
+    Dim KEY_VALUE As Integer
+    KEY_VAL = UCase(Replace(Replace(KEY_VAL, "<", ""), ">", ""))
+    If Len(Trim(KEY_VAL)) < 1 Then Exit Function
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    Select Case UCase(KEY_VAL)
+                        Case "ENTER": KEY_VALUE = 1
+                        Case "PF1": KEY_VALUE = 10
+                        Case "PF2": KEY_VALUE = 11
+                        Case "PF3": KEY_VALUE = 12
+                        Case "PF4": KEY_VALUE = 13
+                        Case "PF5": KEY_VALUE = 14
+                        Case "PF6": KEY_VALUE = 15
+                        Case "PF7": KEY_VALUE = 16
+                        Case "PF8": KEY_VALUE = 17
+                        Case "PF9": KEY_VALUE = 18
+                        Case "PF10": KEY_VALUE = 19
+                        Case "PF11": KEY_VALUE = 20
+                        Case "PF12": KEY_VALUE = 21
+                        Case "PF13": KEY_VALUE = 22
+                        Case "PF14": KEY_VALUE = 23
+                        Case "PF15": KEY_VALUE = 24
+                        Case "PF16": KEY_VALUE = 25
+                        Case "PF17": KEY_VALUE = 26
+                        Case "PF18": KEY_VALUE = 27
+                        Case "PF19": KEY_VALUE = 28
+                        Case "PF20": KEY_VALUE = 29
+                        Case "PF21": KEY_VALUE = 30
+                        Case "PF22": KEY_VALUE = 31
+                        Case "PF23": KEY_VALUE = 32
+                        Case "PF24": KEY_VALUE = 33
+                        Case "ERASE_EOF": KEY_VALUE = 2
+                        Case Else
+                            MsgBox "UNSUPPORTED KEY STROKE", vbCritical, "HELPER": End
+                    End Select
+                   .SendControlKey KEY_VALUE
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .SendKeys "<" & KEY_VAL & ">"
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+               .SendKeys "[" & KEY_VAL & "]"
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function PLACEVALUE(ByVal SESSION_TYP As String, ByVal VAL As String, ByVal r As Integer, ByVal C As Integer)
+    If Len(Trim(VAL)) < 1 Then Exit Function
+    REMOVEVALUE SESSION_TYP, r, C
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .PutText2 UCase(Trim(VAL)), r, C
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .PutString UCase(Trim(VAL)), r, C
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+               .SetText UCase(Trim(VAL)), r, C
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function PLACEVALUE2(ByVal SESSION_TYP As String, ByVal VAL As String, ByVal r As Integer, ByVal C As Integer)
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .PutText2 UCase(Trim(VAL)), r, C
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .PutString UCase(Trim(VAL)), r, C
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+               .SetText UCase(Trim(VAL)), r, C
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function REMOVEVALUE(ByVal SESSION_TYP As String, ByVal r As Integer, ByVal C As Integer)
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .MoveCursorTo1 r, C: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .SendControlKey 2: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .MoveTo r, C: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .SendKeys "<EraseEOF>": Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+               .SetCursorPos r, C
+                autECLOIA.WaitForInputReady
+               .SendKeys "[eraseeof]"
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function WAITFOR_CUR(ByVal SESSION_TYP As String, ByVal r As Integer, ByVal C As Integer)
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .WaitForCursor1 5000, r, C: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                   .WaitForCursor r, C: Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+               .WaitForCursor r, C
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function CUR_COL(ByVal SESSION_TYP As String) As Integer 'ADDED 2026.09.23
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    CUR_COL = .CursorColumn
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    CUR_COL = .col
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+                CUR_COL = .CursorPosCol
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function CUR_ROW(ByVal SESSION_TYP As String) As Integer 'ADDED 2026.09.23
+    With wSAPP
+        Select Case Trim(SESSION_TYP)
+            Case "REFLECTION" 'ADDED 2026.09.23
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    CUR_ROW = .CursorRow
+                End With
+            Case "ATTACHMATE"
+                With .Screen
+                    Do While .OIA.Xstatus <> 0: DoEvents: Loop
+                    CUR_ROW = .Row
+                End With
+            Case "IBM PCOMM"
+                autECLOIA.WaitForInputReady
+                CUR_ROW = .CursorPosRow
+                autECLOIA.WaitForInputReady
+        End Select
+    End With
+End Function
+
+Public Function PGFWD(ByVal SESSION_TYP As String, ByVal KEY_VAL As String, ByVal pgCntr As Integer)
+    Dim pG As Integer
+    With wSAPP
+        For pG = 2 To pgCntr
+            Select Case UCase(Trim(SESSION_TYP))
+                Case "ATTACHMATE", "REFLECTION" 'ADDED 2026.09.23
+                    SENDTHIS_KEY SESSION_TYP, KEY_VAL
+                Case "IBM PCOMM"
+                    SENDTHIS_KEY SESSION_TYP, KEY_VAL
+            End Select: DoEvents
+        Next pG
+    End With
+End Function
+
+Public Function FIND_FIELD_LOCATION(ByVal SESSION_TYP As String, ByVal VAL As String) As String
+    If Len(Trim(VAL)) < 1 Then Exit Function
+    With wSESAPP
+        Select Case Trim(SESSION_TYP)
+            Case "ATTACHMATE" 'LEFT|BOTTOM|RIGHT|TOP
+                With .Screen
+                    FIND_FIELD_LOCATION = .Search(VAL).Left & "|" & .Search(VAL).Bottom & "|" & .Search(VAL).Right & "|" & .Search(VAL).Top
+                End With
+            Case "IBM PCOMM" 'ROW|COL
+                autECLOIA.WaitForInputReady
+                FIND_FIELD_LOCATION = .ConvertPosToRow(.SearchText(VAL)) & "|" & .ConvertPosToCol(.SearchText(VAL))
+        End Select
+    End With
+End Function
+
+Public Function NORMALIZED_STRING_VALUE(ByVal VAL As String) As String
+    Dim i As Integer
+    NORMALIZED_STRING_VALUE = ""
+    If Len(VAL) < 1 Then Exit Function
+    For i = 0 To UBound(Split(VAL, " "))
+        If Len(Trim(Split(VAL, " ")(i))) > 0 Then NORMALIZED_STRING_VALUE = NORMALIZED_STRING_VALUE & Trim(Split(VAL, " ")(i)) & " "
+    Next i
+    NORMALIZED_STRING_VALUE = UCase(Trim(NORMALIZED_STRING_VALUE))
+End Function
+
+Public Sub CLEAR_WORKSHEETS(ByVal bLN As Boolean)
+    With MN
+        .Range("A5:Z5") = "TEMP"
+        .Range("A5:Z" & .UsedRange.Rows.Count + 1).ClearContents
+        .Range("F1:F2") = 5
+        .Range("G1").ClearContents
+    End With
+End Sub
+
+Public Function FORCE_EXCEL_TONEW_INSTANCE(ByVal bLN As Boolean)
+    Dim wS As New WshShell, sKey As String, KeyVal
+    If bLN <> True Then Exit Function
+    sKey = "HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\Excel\Options\DisableMergeInstance"
+    If REGKEY_EXISTS(sKey, KeyVal) = True Then
+        If KeyVal <> 1 Then
+            wS.RegDelete sKey: GoTo SAVE_KEY
+        End If
+    Else
+SAVE_KEY:
+        wS.RegWrite sKey, 1, "REG_DWORD"
+    End If: Set wS = Nothing
+End Function
+
+Private Function REGKEY_EXISTS(ByVal sKey As String, KeyVal) As Boolean
+    Dim wS As WshShell
+    On Error GoTo ErrHandler
+    Set wS = New WshShell
+    KeyVal = wS.RegRead(sKey)
+    REGKEY_EXISTS = True
+Rel_Obj:
+    Set wS = Nothing
+    Exit Function
+ErrHandler:
+    REGKEY_EXISTS = False
+    GoTo Rel_Obj
+End Function
