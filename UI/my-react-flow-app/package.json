@@ -10,19 +10,51 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@humanfs/core": "file:external/core-0.19.2.tgz",
+    "@humanfs/node": "file:external/node-0.16.8.tgz",
+    "@humanfs/types": "file:external/types-0.15.0.tgz",
+    "@humanwhocodes/retry": "file:external/retry-0.4.3.tgz",
     "@xyflow/react": "^12.10.0",
+    "ajv": "file:external/ajv-6.14.0.tgz",
+    "baseline-browser-mapping": "file:external/baseline-browser-mapping-2.11.0.tgz",
+    "brace-expansion": "file:external/brace-expansion-1.1.21.tgz",
+    "browserslist": "file:external/browserslist-4.28.7.tgz",
+    "caniuse-lite": "file:external/caniuse-lite-1.0.30001806.tgz",
+    "cross-spawn": "file:external/cross-spawn-7.1.1.tgz",
+    "electron-to-chromium": "file:external/electron-to-chromium-1.5.393.tgz",
+    "flatted": "file:external/flatted-3.4.4.tgz",
+    "js-yaml": "file:external/js-yaml-4.3.2.tgz",
+    "minimatch": "file:external/minimatch-3.1.4.tgz",
+    "nanoid": "file:external/nanoid-3.3.18.tgz",
+    "node-releases": "file:external/node-releases-2.0.51.tgz",
+    "picomatch": "file:external/picomatch-4.0.4.tgz",
+    "postcss": "file:external/postcss-8.5.23.tgz",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "rollup": "file:external/rollup-4.59.0.tgz",
+    "source-map-js": "file:external/source-map-js-1.2.2.tgz",
+    "zod": "file:external/zod-4.6.6.tgz"
   },
   "devDependencies": {
+    "@babel/code-frame": "file:external/code-frame-7.29.7.tgz",
+    "@babel/core": "file:external/core-7.29.6.tgz",
+    "@babel/generator": "file:external/generator-7.29.15.tgz",
+    "@babel/helper-string-parser": "file:external/helper-string-parser-7.29.15.tgz",
+    "@babel/helper-validator-identifier": "file:external/helper-validator-identifier-7.29.7.tgz",
+    "@babel/helpers": "file:external/helpers-7.29.15.tgz",
+    "@babel/parser": "file:external/parser-7.29.15.tgz",
+    "@babel/template": "file:external/template-7.29.7.tgz",
+    "@babel/types": "file:external/types-7.29.15.tgz",
+    "@esbuild/win32-x64": "file:external/win32-x64-0.28.1.tgz",
     "@eslint/js": "^9.39.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "esbuild": "file:external/esbuild-0.28.1.tgz",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.3.1"
+    "vite": "file:external/vite-7.3.7.tgz"
   }
 }
