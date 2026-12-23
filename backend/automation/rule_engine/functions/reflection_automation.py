@@ -14,6 +14,14 @@ from .helpers import (
 
 logger = get_logger(__name__)
 
+# Seconds to wait after launching each emulator session (.rd3x) before the next one.
+EMULATOR_LAUNCH_DELAY = 5
+
+# After launching, keep looking for the sessions this long (seconds) before giving up.
+# If none appear, open_emulator raises and the rest of the flow is not run.
+EMULATOR_ATTACH_TIMEOUT = 60
+EMULATOR_ATTACH_POLL = 5
+
 
 def _close_window(hwnd, timeout=3) -> None:
     """Post WM_CLOSE to a window and, if a 'Cannot save' style dialog pops
@@ -266,14 +274,39 @@ def open_emulator(location, context=None):
 
     for name in session_names:
         os.startfile(os.path.join(location, file_by_name[name]))
+        time.sleep(EMULATOR_LAUNCH_DELAY)  # give each emulator time to appear before launching the next
     time.sleep(30)
 
-    try:
-        named_sessions = _attach_named_sessions(session_names)
-    except Exception as e:
-        logger.exception("open_emulator: failed to attach to sessions: %s", e,
-                         extra={"event_name": "open_emulator_failed"})
-        return {"success": False, "sessions": [], "message": f"Failed to attach to emulator sessions: {e}"}
+    # Keep looking for the sessions for up to EMULATOR_ATTACH_TIMEOUT seconds (stops early once all are found).
+    named_sessions = {}
+    last_error = None
+    deadline = time.monotonic() + EMULATOR_ATTACH_TIMEOUT
+    while True:
+        try:
+            named_sessions = _attach_named_sessions(session_names)
+            last_error = None
+        except Exception as e:
+            last_error = e
+            logger.warning("open_emulator: could not attach to sessions yet: %s", e,
+                           extra={"event_name": "open_emulator_attach_retry"})
+        if len(named_sessions) == len(session_names):
+            break
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(EMULATOR_ATTACH_POLL)
+
+    missing = [n for n in session_names if n not in named_sessions]
+    if not named_sessions:
+        detail = f" (last error: {last_error})" if last_error else ""
+        msg = (f"No emulator session available after waiting {EMULATOR_ATTACH_TIMEOUT}s{detail}. "
+               "Stopping the flow.")
+        logger.error("open_emulator: %s", msg, extra={"event_name": "open_emulator_failed"})
+        # Raising makes the executor abort the workflow, so no downstream node runs.
+        raise RuntimeError(msg)
+    if missing:
+        logger.warning("open_emulator: continuing with %s/%s session(s); not available: %s",
+                       len(named_sessions), len(session_names), ", ".join(missing),
+                       extra={"event_name": "open_emulator_partial", "missing": missing})
 
     results = []
     for name in session_names:
@@ -283,7 +316,8 @@ def open_emulator(location, context=None):
         result = _automate_session(named_sessions[name], name)
         results.append(result)
 
-    all_ok = all(r["success"] for r in results)
+    # Partial is fine: success as long as at least one session was automated OK.
+    all_ok = any(r["success"] for r in results)
     logger.log(20 if all_ok else 40,
                "open_emulator finished: %s/%s session(s) succeeded",
                sum(r["success"] for r in results), len(results),
