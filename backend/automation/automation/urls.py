@@ -11,13 +11,19 @@ Class-based views
     1. Add an import:  from other_app.views import Home
     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
 Including another URLconf
-    1. Import the include() function: from django.urls import include, path
+    1. Import the include() function: from django.urls import include, path, re_path
+
+from .ui_views import spa
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from .ui_views import spa
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('rule_engine/', include("rule_engine.urls"))
+    path('rule_engine/', include("rule_engine.urls")),
+    # Everything else -> prebuilt React UI (must stay last)
+    re_path(r'^(?P<path>.*)$', spa),
 ]

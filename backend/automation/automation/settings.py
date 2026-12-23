@@ -17,7 +17,12 @@ from dotenv import load_dotenv
 # Loads backend/automation/.env (next to manage.py)
 load_dotenv(Path(__file__).resolve().parent.parent / '.env')
 
-REACT_BUILD_DIR = r"C:\Users\dpaladi2\umr-claims-automation-platform\UI\my-react-flow-app\dist"  # or "dist" for Vite
+# Prebuilt React (Vite) bundle. Defaults to <repo>/UI/my-react-flow-app/dist;
+# override with the FRONTEND_DIR environment variable.
+REACT_BUILD_DIR = os.environ.get(
+    "FRONTEND_DIR",
+    str(Path(__file__).resolve().parent.parent.parent.parent / "UI" / "my-react-flow-app" / "dist"),
+)
 
 
 STATIC_URL = "/static/"
