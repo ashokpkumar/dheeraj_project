@@ -15,13 +15,15 @@ ENV/
 .venv/
 
 # Distribution / packaging
+node_modules/
 build/
 dist/
 *.egg-info/
 .eggs/
 
 # IDEs
-.vscode/
+.vscode/*
+!.vscode/launch.json
 .idea/
 
 # OS files
